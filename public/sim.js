@@ -59,7 +59,7 @@
     if (html === lastRendered) return;
     lastRendered = html;
     box.innerHTML = html || '<p class="muted small" style="text-align:center">Say “hi” to start.</p>';
-    box.scrollTop = box.scrollHeight;
+    box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }
 
   async function refresh() {

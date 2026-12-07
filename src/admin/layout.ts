@@ -80,6 +80,7 @@ export function page(req: Request, title: string, content: SafeHtml | SafeHtml[]
   const path = req.path === '/' ? '/admin' : `/admin${req.path}`;
   const f = takeFlash(req);
   const nav = [...NAV, ...(isMock() ? [{ href: '/admin/simulator', label: 'WhatsApp simulator', icon: '🧪' } as const] : [])];
+  const userInitial = (req.admin?.username?.[0] ?? 'A').toUpperCase();
   return html`<!doctype html>
 <html lang="en">
 <head>
@@ -91,8 +92,9 @@ export function page(req: Request, title: string, content: SafeHtml | SafeHtml[]
 </head>
 <body>
 <div class="shell">
-  <aside class="sidebar">
-    <div class="brand">⚽ ${getSetting('business_name')}<small>Turf admin</small></div>
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <aside id="sidebar" class="sidebar">
+    <button id="sidebar-close" class="sidebar-close-btn" type="button" aria-label="Close menu">✕</button>
     <nav>
       ${nav.map((n) => {
         const active = n.href === '/admin' ? path === '/admin' : path.startsWith(n.href);
@@ -101,13 +103,26 @@ export function page(req: Request, title: string, content: SafeHtml | SafeHtml[]
       })}
     </nav>
     <div class="me">
-      Signed in as <b>${req.admin?.username}</b>
-      <form method="post" action="/admin/logout">${csrfField(req)}<button class="link">Sign out</button></form>
+      <div class="user-avatar">${userInitial}</div>
+      <div class="user-details">
+        <b>${req.admin?.username}</b>
+        <form method="post" action="/admin/logout">${csrfField(req)}<button class="link">Sign out</button></form>
+      </div>
     </div>
   </aside>
   <main>
-    <header class="top"><h1>${title}</h1></header>
-    ${f ? html`<div class="flash ${f.type}">${f.text}</div>` : ''}
+    <header class="top">
+      <div class="top-left">
+        <button id="sidebar-toggle" class="mobile-toggle" aria-label="Toggle navigation" type="button">
+          <span></span><span></span><span></span>
+        </button>
+        <h1>${title}</h1>
+      </div>
+      <div class="top-actions">
+        <a href="/admin/bookings/new" class="btn primary sm top-action-btn">+ New booking</a>
+      </div>
+    </header>
+    ${f ? html`<div class="flash ${f.type}"><span class="flash-icon">${f.type === 'ok' ? '✓' : '⚠'}</span><span class="flash-msg">${f.text}</span><button type="button" class="flash-close" aria-label="Dismiss alert">×</button></div>` : ''}
     ${content}
   </main>
 </div>
@@ -122,16 +137,24 @@ export function loginPage(error: string, next: string, loginToken: string) {
 <meta name="robots" content="noindex">
 <title>Sign in · ${getSetting('business_name')}</title><link rel="stylesheet" href="/static/admin.css"></head>
 <body class="login-body">
-<form class="login card" method="post" action="/admin/login">
-  <div class="brand big">⚽ ${getSetting('business_name')}</div>
-  <p class="muted">Admin dashboard</p>
-  ${error ? html`<div class="flash err">${error}</div>` : ''}
-  <input type="hidden" name="next" value="${next}">
-  <input type="hidden" name="_login" value="${loginToken}">
-  <label>Username<input name="username" autocomplete="username" required autofocus></label>
-  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-  <button class="btn primary wide">Sign in</button>
-</form>
+<div class="login-container">
+  <form class="login card" method="post" action="/admin/login">
+    <div class="login-header">
+      <div class="brand big">⚽ ${getSetting('business_name')}</div>
+      <p class="muted">Admin dashboard & booking manager</p>
+    </div>
+    ${error ? html`<div class="flash err"><span class="flash-icon">⚠</span><span class="flash-msg">${error}</span></div>` : ''}
+    <input type="hidden" name="next" value="${next}">
+    <input type="hidden" name="_login" value="${loginToken}">
+    <div class="input-group">
+      <label>Username<input name="username" autocomplete="username" required autofocus placeholder="Enter username"></label>
+    </div>
+    <div class="input-group">
+      <label>Password<input name="password" type="password" autocomplete="current-password" required placeholder="••••••••"></label>
+    </div>
+    <button class="btn primary wide">Sign in</button>
+  </form>
+</div>
 </body></html>`.value;
 }
 
