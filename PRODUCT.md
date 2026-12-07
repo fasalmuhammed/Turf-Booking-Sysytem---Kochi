@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Written from the client's Cloudex specification without a live interview. Facts marked *(inferred)* were not confirmed in person.
+> Written from the client's ClaudeX specification without a live interview. Facts marked *(inferred)* were not confirmed in person.
 
 ## Platform
 
@@ -15,7 +15,7 @@ web
 
 ## Product Purpose
 
-Cloudex automates turf bookings on WhatsApp and gives the owner one phone app to watch and run the business. Success means customers can book without calling, no slot is ever double-booked, no booking is confirmed without a verified payment, and the owner can see and act on everything in under a minute.
+ClaudeX automates turf bookings on WhatsApp and gives the owner one phone app to watch and run the business. Success means customers can book without calling, no slot is ever double-booked, no booking is confirmed without a verified payment, and the owner can see and act on everything in under a minute.
 
 Core principle: *Customers book through WhatsApp. Turf owners manage everything from their phone.*
 
@@ -36,13 +36,13 @@ The booking happens inside a WhatsApp chat the customer already uses, with butto
 - Multi-tenant: each business is onboarded by configuration, with no business data hardcoded. Data is isolated per tenant.
 - Booking statuses: held, pending payment, pending verification, confirmed, completed, cancelled, expired. Payment statuses: unpaid, pending verification, partially paid, paid, rejected, refunded.
 - Slot holds expire after 10 minutes by default. Reminders are sent once. WhatsApp Cloud API, with a local simulator for development. No LLM in the conversation.
-- The owner app is an installable PWA served at `/app/`, with in-app and push notifications and live updates over Server-Sent Events.
+- The owner app is a React Native (Expo) Android app in `owner-app/` (Expo Router, NativeWind), with in-app alerts, Expo push notifications and live updates over Socket.IO. The earlier PWA is kept in git history (commit 627a1a0).
 - The owner app has exactly five bottom tabs: Home, Bookings, Slots, Payments, Settings.
 
 ## Brand Commitments
 
-- Product name: **Cloudex**.
-- The client's design system is binding: deep navy primary, Cloudex blue accent, emerald for success, amber for warnings, white and light-grey backgrounds, the Inter typeface, rounded cards, minimal shadows, and line icons.
+- Product name: **ClaudeX** (earlier builds were called Cloudex).
+- The client's design system is binding: deep navy primary, blue accent for selection, emerald for success, amber for warnings, white and light-grey backgrounds, the Inter typeface, rounded cards, minimal shadows, and line icons.
 - Mobile-first, with a fixed bottom navigation, skeleton loading and real empty states. No sidebars, no excess charts, no gradients, and no tables on mobile.
 - Tone *(inferred)*: plain, short English for a non-technical owner. Name the action, not the system.
 

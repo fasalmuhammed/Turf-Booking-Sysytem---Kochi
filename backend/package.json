@@ -1,0 +1,41 @@
+{
+  "name": "claudex-backend",
+  "version": "1.0.0",
+  "description": "ClaudeX Turf Booking backend: WhatsApp Cloud API bot + owner app API (Express, SQLite, Socket.IO)",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "demo": "tsx --env-file-if-exists=.env scripts/demo.ts",
+    "demo:reset": "tsx --env-file-if-exists=.env scripts/demo-reset.ts",
+    "start": "node --env-file-if-exists=.env dist/src/server.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "onboard": "tsx --env-file-if-exists=.env scripts/onboard.ts",
+    "create-owner": "tsx --env-file-if-exists=.env scripts/create-owner.ts",
+    "seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
+    "backup": "tsx --env-file-if-exists=.env scripts/backup.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

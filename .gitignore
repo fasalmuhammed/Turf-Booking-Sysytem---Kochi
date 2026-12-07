@@ -1,8 +1,28 @@
 node_modules/
 dist/
-data/*.db
-data/*.db-*
-.env
 *.log
-data/backups/
-data/media/
+.env
+.env.local
+
+# backend data (database, backups, uploaded screenshots)
+backend/data/*.sqlite
+backend/data/*.sqlite-*
+backend/data/*.db
+backend/data/*.db-*
+backend/data/backups/
+backend/data/media/
+
+# Expo / React Native
+owner-app/.expo/
+owner-app/dist-android/
+owner-app/web-build/
+owner-app/android/
+owner-app/ios/
+owner-app/expo-env.d.ts
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# local recordings
+demo-video/

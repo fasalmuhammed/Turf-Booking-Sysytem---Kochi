@@ -1,5 +1,5 @@
 ---
-name: Cloudex
+name: ClaudeX
 description: The turf owner's phone app, built around one strip of the operating day.
 colors:
   navy: "#0d1b34"
@@ -175,7 +175,9 @@ components:
     padding: "12px 16px"
 ---
 
-# Design System: Cloudex
+# Design System: ClaudeX
+
+> Platform note: the owner app is now React Native (Expo + NativeWind) in `owner-app/`. Tokens live in `owner-app/tailwind.config.js` and `owner-app/components/theme.ts`. Sections below that describe web-only details (hover, CSS focus rings, the PWA tab bar) apply to the WhatsApp simulator page and to the Expo web preview.
 
 ## Overview
 
@@ -185,7 +187,7 @@ The owner's operating day is the main object of every screen. A deep navy header
 
 The system is plain and dense in the way a good operations tool is: one typeface, a tight scale, tabular numerals on every time and rupee amount, line icons drawn as SVG, and colour that always means something. Colour is a vocabulary of exactly four meanings (act, paid, owner must act, destroy), and the rest of the interface is navy, white and grey. It is built for one thumb, outdoors, on a low-end Android phone: 44px minimum targets, 48px controls, no hover-dependent affordances.
 
-The client's design system is binding (PRODUCT.md): deep navy, Cloudex blue, emerald, amber, white and light grey, Inter, rounded cards, minimal shadows, line icons. No sidebars, no gradients, no tables, no excess charts.
+The client's design system is binding (PRODUCT.md): deep navy, ClaudeX blue, emerald, amber, white and light grey, Inter, rounded cards, minimal shadows, line icons. No sidebars, no gradients, no tables, no excess charts.
 
 **Key Characteristics:**
 - Navy header band over a grey-blue ground; white cards with one soft shadow.
@@ -200,7 +202,7 @@ The client's design system is binding (PRODUCT.md): deep navy, Cloudex blue, eme
 A navy-and-white operating palette where every saturated colour carries one fixed meaning.
 
 ### Primary
-- **Cloudex Blue** (cloudex-blue): primary actions (default button, the New booking FAB), selection (picked slot button, selected slot rows and their check, the active tab bar indicator), links and the Day Strip now-marker. Its darker **Cloudex Blue Ink** (cloudex-blue-ink) is the hover state and the text colour for links, ghost buttons and the active tab label; **Cloudex Blue Soft** (cloudex-blue-soft) tints selected rows, information notes and avatars.
+- **ClaudeX Blue** (cloudex-blue): primary actions (default button, the New booking FAB), selection (picked slot button, selected slot rows and their check, the active tab bar indicator), links and the Day Strip now-marker. Its darker **ClaudeX Blue Ink** (cloudex-blue-ink) is the hover state and the text colour for links, ghost buttons and the active tab label; **ClaudeX Blue Soft** (cloudex-blue-soft) tints selected rows, information notes and avatars.
 
 ### Secondary
 - **Emerald** (emerald): the paid / confirmed state. Confirmed cells on the Day Strip, the "on" state of switches, and the primary button for actions that produce the paid or confirmed state (Verify, Record payment, Save payment, Mark completed). **Emerald Ink** and **Emerald Soft** form the paid pill and the WhatsApp contact button.
@@ -222,7 +224,7 @@ A navy-and-white operating palette where every saturated colour carries one fixe
 ### Named Rules
 **The Four Meanings Rule.** Blue acts or selects. Emerald is paid or confirmed. Amber means the owner must act. Red destroys. A saturated colour that does not carry one of these four meanings does not belong on the screen.
 
-**The Blue Is Not a Status Rule.** Cloudex blue is reserved for primary actions, selection, links and the Day Strip now-marker. No booking, payment or slot status is ever blue.
+**The Blue Is Not a Status Rule.** ClaudeX blue is reserved for primary actions, selection, links and the Day Strip now-marker. No booking, payment or slot status is ever blue.
 
 **The Waiting Is Grey Rule.** States that wait on the customer (on hold, awaiting payment, unpaid, advance paid, expired, completed, refunded) are neutral grey. Amber is spent only when the next move is the owner's.
 
@@ -279,7 +281,7 @@ Softly rounded, never pill-shaped containers. Cards and lists are 14px; buttons,
 ### Buttons
 Solid, quiet and thumb-sized.
 - **Shape:** gently rounded (12px), 48px tall, 600 weight at 15px; small variant is 38px, 10px radius, 14px text.
-- **Primary:** Cloudex blue with white text; hover deepens to blue ink; press scales to 0.98.
+- **Primary:** deep navy with white text (Expo app; the earlier PWA used blue); press dims to 80%. Money-confirming actions (Verify, Book, Save) use the emerald button.
 - **Money (success):** Emerald Button (#0b7a55) with white text (5.3:1, AA) for actions that produce paid or confirmed (see The Money Button Rule). The lighter Emerald (#0e9f6e) is for fills, dots and the Day Strip only; white text on it fails AA.
 - **Secondary:** white with ink text and a 1px line-strong inner ring.
 - **Danger:** white with red-ink text and a pale red ring to start a destructive flow; solid red to confirm it in the sheet.
@@ -306,7 +308,7 @@ Solid, quiet and thumb-sized.
 
 ### Inputs / Fields
 - **Style:** white, 48px, 12px radius, 1px line-strong inner ring, 16px text; labels 14px / 600 above, help text 13px muted below. Rupee and phone prefixes sit inside the field.
-- **Focus:** the ring thickens to 2px Cloudex blue.
+- **Focus:** the ring thickens to 2px ClaudeX blue.
 - **Error:** 2px red inner ring; form-level errors are a red-soft block with red-ink text.
 - **Switch:** 48 by 28px grey track, emerald when on.
 - **Segmented control:** grey-soft track, the pressed segment a white card with the Card shadow.
@@ -318,7 +320,7 @@ Solid, quiet and thumb-sized.
 - **Toasts:** navy, 12px radius, white 14.5px text, floating above the tab bar; errors on deep red (#5c1414).
 
 ### The Day Strip (signature)
-A 34px-tall ribbon, full width inside the navy band, one button per slot with 2px gaps. Cells are coloured by slot state: free is an outlined transparent cell (1.5px white at 42%), on hold / awaiting payment is translucent white (neutral), payment to verify is amber, booked is emerald, played is played-green, blocked is grey-fill, past is a faint 8% white (booked past slots keep a 45% emerald). A 4px Cloudex blue now-marker with a 1px white edge stands 5px proud above and below. Under it, a tabular time scale (start, middle, end) and a legend of only the states present. Tapping a cell jumps to that slot; cells compress vertically on press.
+A 34px-tall ribbon, full width inside the navy band, one button per slot with 2px gaps. Cells are coloured by slot state: free is an outlined transparent cell (1.5px white at 42%), on hold / awaiting payment is translucent white (neutral), payment to verify is amber, booked is emerald, played is played-green, blocked is grey-fill, past is a faint 8% white (booked past slots keep a 45% emerald). A 4px ClaudeX blue now-marker with a 1px white edge stands 5px proud above and below. Under it, a tabular time scale (start, middle, end) and a legend of only the states present. Tapping a cell jumps to that slot; cells compress vertically on press.
 
 ### Slot rows
 Time column (84px, tabular, 650) then what and a status pill. Selected rows tint blue-soft and fill their check with blue. A row reached from the strip flashes blue-soft for 1.6s.
@@ -333,7 +335,7 @@ One easing curve, `cubic-bezier(0.22, 1, 0.36, 1)`: 120 to 260ms for presses, sh
 
 ### Do:
 - **Do** keep the navy band at the top of every signed-in screen, and put the Day Strip in it on Home and Slots.
-- **Do** use Cloudex blue (#1f6feb) only for primary actions, selection, links and the Day Strip now-marker.
+- **Do** use ClaudeX blue (#1f6feb) only for primary actions, selection, links and the Day Strip now-marker.
 - **Do** make the primary button emerald for actions that produce the paid or confirmed state (Verify, Record payment, Save payment, Mark completed).
 - **Do** show slot and booking state with a pill (soft tint, ink text, leading dot) and a text label, so status never relies on colour alone.
 - **Do** keep waiting-on-customer states (on hold, awaiting payment) neutral grey.
