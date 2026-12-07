@@ -1,0 +1,260 @@
+/* Development WhatsApp simulator */
+
+.sim-body {
+  background: #e7ebf2;
+}
+
+.sim {
+  max-width: 480px;
+  margin: 0 auto;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #efeae2;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.sim-head {
+  background: var(--navy);
+  color: #fff;
+  padding: calc(10px + var(--safe-t)) 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sim-head .who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sim-head .who .grow b {
+  display: block;
+  font-size: 16px;
+}
+
+.sim-head .who .grow span {
+  font-size: 12.5px;
+  color: var(--on-navy-2);
+}
+
+.sim-head .avatar {
+  background: var(--blue);
+  color: #fff;
+  width: 40px;
+  height: 40px;
+}
+
+.sim-controls {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr auto;
+  gap: 8px;
+}
+
+.sim-controls input {
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 14px;
+  min-width: 0;
+}
+
+.sim-controls input::placeholder {
+  color: var(--on-navy-2);
+}
+
+.sim-controls input:focus {
+  outline: 2px solid var(--blue);
+}
+
+.sim-controls .btn {
+  height: 40px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 13.5px;
+  padding: 0 12px;
+}
+
+.sim-note {
+  font-size: 12.5px;
+  color: var(--on-navy-2);
+}
+
+.sim-note a {
+  color: #9cc0ff;
+}
+
+.chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bubble {
+  max-width: 84%;
+  padding: 8px 10px 6px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  position: relative;
+}
+
+.bubble.in {
+  align-self: flex-end;
+  background: #d9fdd3;
+  border-top-right-radius: 3px;
+}
+
+.bubble.out {
+  align-self: flex-start;
+  background: #fff;
+  border-top-left-radius: 3px;
+}
+
+.bubble .hdr {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.bubble .ftr {
+  font-size: 12.5px;
+  color: #667781;
+  margin-top: 4px;
+}
+
+.bubble .at {
+  display: block;
+  text-align: right;
+  font-size: 11px;
+  color: #667781;
+  margin-top: 2px;
+}
+
+.bubble img {
+  display: block;
+  max-width: 220px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+
+.bubble .tpl {
+  font-size: 11.5px;
+  color: #667781;
+  margin-bottom: 4px;
+}
+
+.wa-buttons {
+  align-self: flex-start;
+  max-width: 84%;
+  width: 84%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: -2px;
+}
+
+.wa-buttons button,
+.wa-buttons a {
+  appearance: none;
+  border: 0;
+  background: #fff;
+  color: #027eb5;
+  font-weight: 600;
+  font-size: 14.5px;
+  min-height: 40px;
+  border-radius: 10px;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.wa-buttons button:disabled {
+  color: #9aa3b5;
+}
+
+.day-sep {
+  align-self: center;
+  background: #fff;
+  color: #54656f;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  margin: 6px 0;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 8px calc(8px + var(--safe-b));
+  background: #f0f2f5;
+}
+
+.composer textarea {
+  flex: 1;
+  resize: none;
+  border: 0;
+  border-radius: 20px;
+  padding: 10px 14px;
+  font-size: 15px;
+  min-height: 42px;
+  max-height: 120px;
+  background: #fff;
+}
+
+.composer textarea:focus {
+  outline: 2px solid var(--blue);
+}
+
+.composer .icon-btn {
+  color: #54656f;
+  width: 42px;
+  height: 42px;
+}
+
+.composer .send {
+  background: var(--green);
+  color: #fff;
+  border-radius: 50%;
+}
+
+.list-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.list-rows h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green-ink);
+  padding: 12px 2px 6px;
+}
+
+.list-rows .row .meta {
+  white-space: normal;
+}
+
+.sim-empty {
+  margin: auto;
+  text-align: center;
+  color: #54656f;
+  font-size: 14px;
+  max-width: 30ch;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 10px;
+  padding: 12px 16px;
+}

@@ -1,156 +1,173 @@
 import { all } from '../db/index.js';
-import type { Offer, Turf } from '../types.js';
-import { addDays, diffDays, today, toEpoch, weekday } from '../utils/time.js';
-import { parseIntList } from '../utils/misc.js';
-import { getNumber } from './settings.js';
-import { loadActiveOffers, loadPriceRules, offerApplies, slotPrice } from './pricing.js';
+import { tid } from '../tenant.js';
+import type { BookingStatus } from '../types.js';
+import { addDays, diffDays, today, toEpoch } from '../utils/time.js';
+import { slotPrice } from './pricing.js';
+import { ops, type OpsConfig } from './settings.js';
+import { activeTurf } from './tenants.js';
 
-export interface Interval {
+interface Busy {
   start: number;
   end: number;
   kind: 'booking' | 'block';
-  ref: number;
-  label: string;
+  id: number;
+  status?: BookingStatus;
+  code?: string;
+  name?: string;
+  reason?: string;
 }
 
-export type SlotState = 'available' | 'booked' | 'held' | 'blocked' | 'past' | 'closed';
+/** What an owner sees for a slot. */
+export type SlotState = 'available' | 'held' | 'pending_verification' | 'confirmed' | 'completed' | 'blocked' | 'past';
 
 export interface Slot {
+  date: string;
   start: number;
   end: number;
   price: number;
   state: SlotState;
-  offer: Offer | null;
-  label: string;
-}
-
-export function isClosedDay(turf: Turf, date: string): boolean {
-  return parseIntList(turf.closed_days).includes(weekday(date));
-}
-
-/**
- * Busy intervals (bookings that occupy the slot + admin blocks) for a turf on
- * an operating date, expressed in that date's minute scale. Late-night
- * bookings from the previous operating date that spill past midnight are
- * shifted into this date's scale so they still block overlapping slots.
- */
-export function busyIntervals(turfId: number, date: string, nowMs = Date.now(), excludeBookingId?: number): Interval[] {
-  const prev = addDays(date, -1);
-  const rows = all<{ id: number; date: string; start_minute: number; end_minute: number; status: string; hold_expires_at: number | null; code: string }>(
-    `SELECT id, date, start_minute, end_minute, status, hold_expires_at, code FROM bookings
-      WHERE turf_id = ? AND (date = ? OR (date = ? AND end_minute > 1440))
-        AND status IN ('pending_payment','confirmed','completed','no_show')`,
-    turfId,
-    date,
-    prev,
-  );
-  const out: Interval[] = [];
-  for (const r of rows) {
-    if (r.id === excludeBookingId) continue;
-    // an unpaid hold stops blocking once it expires (unless payment is being verified: hold_expires_at NULL)
-    if (r.status === 'pending_payment' && r.hold_expires_at !== null && r.hold_expires_at <= nowMs) continue;
-    const shift = r.date === date ? 0 : -1440;
-    out.push({
-      start: r.start_minute + shift,
-      end: r.end_minute + shift,
-      kind: 'booking',
-      ref: r.id,
-      label: r.status === 'pending_payment' ? `held:${r.code}` : r.code,
-    });
-  }
-  const blocks = all<{ id: number; date: string; start_minute: number; end_minute: number; reason: string }>(
-    `SELECT id, date, start_minute, end_minute, reason FROM slot_blocks
-      WHERE turf_id = ? AND (date = ? OR (date = ? AND end_minute > 1440))`,
-    turfId,
-    date,
-    prev,
-  );
-  for (const b of blocks) {
-    const shift = b.date === date ? 0 : -1440;
-    out.push({ start: b.start_minute + shift, end: b.end_minute + shift, kind: 'block', ref: b.id, label: b.reason || 'Blocked' });
-  }
-  return out;
+  bookingId?: number;
+  bookingCode?: string;
+  customerName?: string;
+  blockId?: number;
+  blockReason?: string;
 }
 
 const overlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number) => aStart < bEnd && bStart < aEnd;
 
-/** All slots for a turf/date with their state. */
-export function getSlots(turf: Turf, date: string, nowMs = Date.now()): Slot[] {
-  const rules = loadPriceRules(turf.id);
-  const offers = loadActiveOffers();
-  const busy = busyIntervals(turf.id, date, nowMs);
-  const closed = isClosedDay(turf, date);
-  const leadMs = getNumber('min_lead_minutes') * 60_000;
-  const slots: Slot[] = [];
-  for (let s = turf.open_minute; s + turf.slot_minutes <= turf.close_minute; s += turf.slot_minutes) {
-    const e = s + turf.slot_minutes;
-    let state: SlotState = 'available';
-    let label = '';
-    if (closed) state = 'closed';
-    else if (toEpoch(date, s) < nowMs + leadMs) state = 'past';
-    else {
-      const hit = busy.find((b) => overlaps(s, e, b.start, b.end));
-      if (hit) {
-        state = hit.kind === 'block' ? 'blocked' : hit.label.startsWith('held:') ? 'held' : 'booked';
-        label = hit.label.replace(/^held:/, '');
-      }
-    }
-    const offer = offers.find((o) => offerApplies(o, turf.id, date, s, 1)) ?? null;
-    slots.push({ start: s, end: e, price: slotPrice(turf, rules, date, s), state, offer, label });
+/** A hold that has lapsed no longer occupies its slot, even before the cleanup job runs. */
+export const holdLapsed = (b: { status: string; hold_expires_at: number | null }, nowMs: number) =>
+  (b.status === 'held' || b.status === 'pending_payment') && b.hold_expires_at !== null && b.hold_expires_at <= nowMs;
+
+/**
+ * Bookings and blocks occupying the turf on an operating date, in that date's
+ * minute scale. Late-night bookings from the previous operating date that run
+ * past midnight are shifted in so they still block overlapping slots.
+ */
+export function busyIntervals(turfId: number, date: string, nowMs = Date.now(), excludeBookingId?: number): Busy[] {
+  const prev = addDays(date, -1);
+  const next = addDays(date, 1);
+  const shiftFor = (d: string) => (d === date ? 0 : d === prev ? -1440 : 1440);
+  const out: Busy[] = [];
+  const rows = all<{ id: number; date: string; start_minute: number; end_minute: number; status: BookingStatus; hold_expires_at: number | null; code: string; contact_name: string }>(
+    `SELECT id, date, start_minute, end_minute, status, hold_expires_at, code, contact_name FROM bookings
+      WHERE tenant_id = ? AND turf_id = ? AND date IN (?, ?, ?)
+        AND status IN ('held','pending_payment','pending_verification','confirmed','completed')`,
+    tid(),
+    turfId,
+    prev,
+    date,
+    next,
+  );
+  for (const r of rows) {
+    if (r.id === excludeBookingId || holdLapsed(r, nowMs)) continue;
+    const s = shiftFor(r.date);
+    out.push({ start: r.start_minute + s, end: r.end_minute + s, kind: 'booking', id: r.id, status: r.status, code: r.code, name: r.contact_name });
   }
-  return slots;
+  const blocks = all<{ id: number; date: string; start_minute: number; end_minute: number; reason: string }>(
+    'SELECT id, date, start_minute, end_minute, reason FROM slot_blocks WHERE tenant_id = ? AND turf_id = ? AND date IN (?, ?, ?)',
+    tid(),
+    turfId,
+    prev,
+    date,
+    next,
+  );
+  for (const b of blocks) {
+    const s = shiftFor(b.date);
+    out.push({ start: b.start_minute + s, end: b.end_minute + s, kind: 'block', id: b.id, reason: b.reason });
+  }
+  return out;
 }
 
-export function availableSlots(turf: Turf, date: string, nowMs = Date.now()): Slot[] {
-  return getSlots(turf, date, nowMs).filter((s) => s.state === 'available');
+export function slotStarts(o: OpsConfig): number[] {
+  const starts: number[] = [];
+  for (let s = o.open; s + o.slot <= o.close; s += o.slot) starts.push(s);
+  return starts;
 }
 
-/** True if [start, end) on date is inside operating hours, aligned and free. */
+/** Every slot of an operating date with its live state (owner view). */
+export function daySlots(date: string, nowMs = Date.now()): Slot[] {
+  const o = ops();
+  const turf = activeTurf();
+  const busy = busyIntervals(turf.id, date, nowMs);
+  return slotStarts(o).map((s) => {
+    const e = s + o.slot;
+    const slot: Slot = { date, start: s, end: e, price: slotPrice(o, s), state: 'available' };
+    const hit = busy.find((b) => b.kind === 'booking' && overlaps(s, e, b.start, b.end)) ?? busy.find((b) => overlaps(s, e, b.start, b.end));
+    if (hit?.kind === 'booking') {
+      slot.bookingId = hit.id;
+      slot.bookingCode = hit.code;
+      slot.customerName = hit.name;
+      slot.state = hit.status === 'held' || hit.status === 'pending_payment' ? 'held' : (hit.status as SlotState);
+    } else if (hit?.kind === 'block') {
+      slot.state = 'blocked';
+      slot.blockId = hit.id;
+      slot.blockReason = hit.reason;
+    } else if (toEpoch(date, s) <= nowMs) {
+      slot.state = 'past';
+    }
+    return slot;
+  });
+}
+
+/** Slots a customer can book right now on an operating date (free, in the future, past the lead time). */
+export function bookableSlots(date: string, nowMs = Date.now()): Slot[] {
+  const o = ops();
+  const minStart = nowMs + o.leadMinutes * 60_000;
+  return daySlots(date, nowMs).filter((s) => s.state === 'available' && toEpoch(date, s.start) >= minStart);
+}
+
+/**
+ * Slots to offer for a calendar day the customer picked. Includes the
+ * after-midnight slots of the previous operating date (e.g. 12–1 AM) that
+ * fall on this calendar day and are still bookable.
+ */
+export function slotsForCalendarDay(day: string, nowMs = Date.now()): Slot[] {
+  const prev = bookableSlots(addDays(day, -1), nowMs).filter((s) => s.start >= 1440);
+  const own = bookableSlots(day, nowMs).filter((s) => s.start < 1440);
+  return [...prev, ...own];
+}
+
+export type RangeCheck = { ok: true } | { ok: false; reason: string };
+
+/** True if [start, end) on date is inside hours, on the slot grid and free. */
 export function isRangeBookable(
-  turf: Turf,
   date: string,
   start: number,
   end: number,
-  opts: { nowMs?: number; excludeBookingId?: number; ignoreLeadTime?: boolean } = {},
-): { ok: true } | { ok: false; reason: string } {
+  opts: { nowMs?: number; excludeBookingId?: number; ignoreLeadTime?: boolean; allowPast?: boolean } = {},
+): RangeCheck {
   const nowMs = opts.nowMs ?? Date.now();
-  if (isClosedDay(turf, date)) return { ok: false, reason: 'The turf is closed on that day.' };
-  if (start < turf.open_minute || end > turf.close_minute) return { ok: false, reason: 'That time is outside operating hours.' };
-  if ((start - turf.open_minute) % turf.slot_minutes !== 0 || (end - start) % turf.slot_minutes !== 0 || end <= start) {
+  const o = ops();
+  if (start < o.open || end > o.close) return { ok: false, reason: 'That time is outside opening hours.' };
+  if ((start - o.open) % o.slot !== 0 || (end - start) % o.slot !== 0 || end <= start) {
     return { ok: false, reason: 'That time does not match the slot schedule.' };
   }
-  const lead = opts.ignoreLeadTime ? 0 : getNumber('min_lead_minutes') * 60_000;
-  if (toEpoch(date, start) < nowMs + lead) return { ok: false, reason: 'That slot has already started or is too soon to book.' };
-  const busy = busyIntervals(turf.id, date, nowMs, opts.excludeBookingId);
-  const hit = busy.find((b) => overlaps(start, end, b.start, b.end));
-  if (hit) return { ok: false, reason: hit.kind === 'block' ? 'That slot is unavailable (blocked).' : 'That slot has just been booked by someone else.' };
+  if (!opts.allowPast) {
+    const lead = opts.ignoreLeadTime ? 0 : o.leadMinutes * 60_000;
+    if (toEpoch(date, start) < nowMs + lead) return { ok: false, reason: 'That slot has already started.' };
+  }
+  const hit = busyIntervals(activeTurf().id, date, nowMs, opts.excludeBookingId).find((b) => overlaps(start, end, b.start, b.end));
+  if (hit) return { ok: false, reason: hit.kind === 'block' ? 'That slot is blocked by the turf.' : 'That slot has just been booked.' };
   return { ok: true };
 }
 
-/** How many consecutive free slots (including the first) start at `start`, up to `max`. */
-export function consecutiveFree(turf: Turf, date: string, start: number, max: number, nowMs = Date.now(), excludeBookingId?: number): number {
+/** How many consecutive free slots start at `start` (including it), up to `max`. */
+export function consecutiveFree(date: string, start: number, max: number, nowMs = Date.now(), excludeBookingId?: number): number {
+  const o = ops();
   let n = 0;
   for (let i = 0; i < max; i++) {
-    const s = start + i * turf.slot_minutes;
-    const r = isRangeBookable(turf, date, s, s + turf.slot_minutes, { nowMs, excludeBookingId, ignoreLeadTime: i > 0 });
-    if (!r.ok) break;
+    const s = start + i * o.slot;
+    if (!isRangeBookable(date, s, s + o.slot, { nowMs, excludeBookingId, ignoreLeadTime: i > 0 }).ok) break;
     n++;
   }
   return n;
 }
 
-export function bookingWindowDates(nowMs = Date.now()): string[] {
-  const days = Math.max(1, Math.min(60, getNumber('booking_window_days')));
-  const t = today(nowMs);
-  return Array.from({ length: days }, (_, i) => addDays(t, i));
-}
-
 export function isWithinBookingWindow(date: string, nowMs = Date.now()): boolean {
   const d = diffDays(date, today(nowMs));
-  return d >= 0 && d < Math.max(1, getNumber('booking_window_days'));
+  return d >= -1 && d < ops().windowDays; // -1: tonight's after-midnight slots belong to yesterday's operating date
 }
 
-/** Dates in the booking window with their count of available slots. */
-export function availableDates(turf: Turf, nowMs = Date.now()): { date: string; free: number }[] {
-  return bookingWindowDates(nowMs).map((date) => ({ date, free: availableSlots(turf, date, nowMs).length }));
-}
+/** Calendar days customers may book (today first). */
+export const windowDays = (nowMs = Date.now()) => Array.from({ length: ops().windowDays }, (_, i) => addDays(today(nowMs), i));

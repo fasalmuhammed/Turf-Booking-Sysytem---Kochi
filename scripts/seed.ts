@@ -1,7 +1,15 @@
+/** Loads demo bookings into the first business (development only). */
 import { config } from '../src/config.js';
 import { closeDatabase, openDatabase } from '../src/db/index.js';
 import { seedDemoData } from '../src/db/seed.js';
+import { listTenants } from '../src/services/tenants.js';
 
+if (config.isProduction) {
+  console.error('Refusing to load demo data in production.');
+  process.exit(1);
+}
 openDatabase(config.databasePath);
-console.log(seedDemoData() ? 'Demo data loaded.' : 'Database already has locations — nothing to do.');
+const t = listTenants()[0];
+if (!t) console.error('No business yet — start the server once first.');
+else console.log(seedDemoData(t.id) ? `🌱 Demo bookings added to ${t.name}.` : `${t.name} already has bookings; nothing added.`);
 closeDatabase();

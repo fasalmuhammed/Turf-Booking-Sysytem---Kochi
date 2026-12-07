@@ -1,25 +1,31 @@
-import { adminCount, createAdmin, passwordProblems } from './admin/auth.js';
+import { createOwner, ownerCount } from './auth/owners.js';
 import { createApp } from './app.js';
 import { assertProductionConfig, config } from './config.js';
 import { closeDatabase, openDatabase } from './db/index.js';
 import { seedDemoData } from './db/seed.js';
 import { startScheduler, stopScheduler } from './services/scheduler.js';
+import { createTenant, listTenants } from './services/tenants.js';
 
 openDatabase(config.databasePath);
 
-if (config.seedDemoData && seedDemoData()) console.log('🌱 Loaded demo turfs, offers and FAQs (edit them in the dashboard).');
-
-if (adminCount() === 0) {
-  const { username, password } = config.initialAdmin;
-  const problem = password ? passwordProblems(password) : 'ADMIN_PASSWORD is not set';
-  if (problem) {
-    console.warn(`⚠️  No admin account exists and one could not be created: ${problem}.`);
-    console.warn('    Set ADMIN_USERNAME / ADMIN_PASSWORD in .env, or run: npm run create-admin -- <username> <password>');
-  } else {
-    createAdmin(username, password);
-    console.log(`👤 Created admin account "${username}" from .env (you can remove ADMIN_PASSWORD from .env now).`);
+// First start on an empty database: create the first business + owner from .env.
+if (listTenants().length === 0) {
+  const t = createTenant({ name: config.bootstrap.businessName, waPhoneNumberId: config.whatsapp.phoneNumberId || undefined });
+  console.log(`🏟️  Created business "${t.name}" (booking IDs start with ${t.booking_prefix}). Edit details in the app → Settings.`);
+}
+if (ownerCount() === 0) {
+  const { username, password } = config.bootstrap;
+  const first = listTenants()[0]!;
+  try {
+    if (!password) throw new Error('OWNER_PASSWORD is not set');
+    createOwner(first.id, username, password);
+    console.log(`👤 Created owner account "${username}". You can remove OWNER_PASSWORD from .env now.`);
+  } catch (err) {
+    console.warn(`⚠️  No owner account exists and one could not be created: ${(err as Error).message}.`);
+    console.warn('    Set OWNER_USERNAME / OWNER_PASSWORD in .env, or run: npm run create-owner -- <username> <password>');
   }
 }
+if (config.seedDemoData && seedDemoData(listTenants()[0]!.id)) console.log('🌱 Loaded demo bookings for development.');
 
 const problems = assertProductionConfig();
 if (problems.length) {
@@ -33,10 +39,10 @@ if (problems.length) {
 
 const app = createApp();
 const server = app.listen(config.port, () => {
-  console.log(`\n⚽ Turf booking server running on http://localhost:${config.port}`);
-  console.log(`   Admin dashboard: http://localhost:${config.port}/admin`);
+  console.log(`\n☁️  Cloudex running on http://localhost:${config.port}`);
+  console.log(`   Owner app:        http://localhost:${config.port}/app/`);
   console.log(`   WhatsApp webhook: ${config.publicBaseUrl}/webhooks/whatsapp  (mode: ${config.whatsapp.mode})`);
-  if (config.whatsapp.mode === 'mock') console.log('   Mock mode: chat with the bot at /admin/simulator');
+  if (config.whatsapp.mode === 'mock') console.log(`   Simulator:        http://localhost:${config.port}/simulator`);
 });
 
 startScheduler();
@@ -48,6 +54,7 @@ function shutdown(signal: string) {
     closeDatabase();
     process.exit(0);
   });
+  server.closeAllConnections?.();
   setTimeout(() => process.exit(0), 5000).unref();
 }
 process.on('SIGINT', () => shutdown('SIGINT'));

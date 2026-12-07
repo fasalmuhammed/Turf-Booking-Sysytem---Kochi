@@ -1,54 +1,60 @@
 import './setup.js';
-import { openDatabase, run } from '../src/db/index.js';
-import { clearSettingsCache } from '../src/services/settings.js';
-import { createLocation, createTurf } from '../src/services/catalog.js';
-import { upsertCustomer } from '../src/services/customers.js';
-import { getTransport, MockTransport } from '../src/whatsapp/client.js';
+import { resetLockouts } from '../src/auth/owners.js';
 import { handleInbound } from '../src/bot/engine.js';
+import { openDatabase, run } from '../src/db/index.js';
+import { clearSettingsCache, type SettingKey } from '../src/services/settings.js';
+import { createTenant } from '../src/services/tenants.js';
+import { runWithTenant } from '../src/tenant.js';
+import { addDays, today } from '../src/utils/time.js';
+import { getTransport, MockTransport } from '../src/whatsapp/client.js';
 import type { OutboundMessage } from '../src/whatsapp/types.js';
 
 openDatabase(':memory:');
 
+const TABLES = ['slot_locks', 'payments', 'activity_log', 'notifications', 'push_subscriptions', 'bookings', 'slot_blocks', 'customers', 'chat_sessions', 'messages', 'settings', 'owner_sessions', 'owners', 'turfs', 'tenants', 'app_kv'];
+
 export function resetDb() {
-  for (const t of ['payments', 'bookings', 'slot_blocks', 'offers', 'price_rules', 'turfs', 'locations', 'customers', 'chat_sessions', 'messages', 'faqs', 'settings', 'admin_sessions', 'admins', 'audit_log']) {
-    run(`DELETE FROM ${t}`);
-  }
+  for (const t of TABLES) run(`DELETE FROM ${t}`);
   clearSettingsCache();
   mock().clear();
+  mock().failNext = 0;
+  resetLockouts();
 }
 
-export function makeTurf(overrides: Partial<Parameters<typeof createTurf>[0]> = {}) {
-  const loc = createLocation({ name: 'Test Arena', address: 'Somewhere', maps_url: '', contact_phone: '' });
-  const id = createTurf({
-    location_id: loc,
-    name: 'Turf A',
-    sports: 'Football',
-    description: '',
-    open_minute: 360,
-    close_minute: 1380,
-    slot_minutes: 60,
-    base_price: 1000,
-    advance_percent: 30,
-    max_slots_per_booking: 3,
-    closed_days: '',
-    sort_order: 0,
-    active: true,
-    ...overrides,
-  });
-  return { locationId: loc, turfId: id };
+/** A turf business open 6 AM – midnight, ₹1,200/hr, ₹300 advance. */
+export function makeTenant(name = 'PlayZone Turf', settings: Partial<Record<SettingKey, string | number | boolean>> = {}, waPhoneNumberId?: string) {
+  return createTenant({
+    name,
+    waPhoneNumberId,
+    settings: {
+      open_time: 360,
+      close_time: 1440,
+      slot_minutes: 60,
+      base_price: 1200,
+      advance_amount: 300,
+      hold_minutes: 10,
+      upi_id: 'playzone@okaxis',
+      business_phone: '919876500000',
+      cancel_cutoff_hours: 6,
+      reschedule_cutoff_hours: 6,
+      min_lead_minutes: 0,
+      ...settings,
+    },
+  }).id;
 }
 
-export const makeCustomer = (phone = '919876543210', name = 'Ravi') => upsertCustomer(phone, name);
+export const T = <R>(tenantId: number, fn: () => R): R => runWithTenant(tenantId, fn);
 
+export const tomorrow = () => addDays(today(), 1);
 export const mock = () => getTransport() as MockTransport;
 
 let seq = 0;
-/** Sends a text (or button/list reply when replyId is given) and returns the bot's replies to it. */
-export async function say(phone: string, text: string, replyId = '', name = 'Ravi Kumar'): Promise<OutboundMessage[]> {
-  const before = mock().outbox.get(phone)?.length ?? 0;
+/** Sends a customer message (text, or a button/list tap when replyId is set) and returns the bot's replies. Run inside T(). */
+export async function say(phone: string, text: string, replyId = '', name = 'Ravi Kumar', id?: string): Promise<OutboundMessage[]> {
+  const before = mock().messagesFor(phone).length;
   await handleInbound({
     from: phone,
-    id: `t.${++seq}.${Date.now()}`,
+    id: id ?? `t.${++seq}.${Date.now()}`,
     profileName: name,
     timestamp: Date.now(),
     kind: replyId ? 'reply' : 'text',
@@ -56,16 +62,22 @@ export async function say(phone: string, text: string, replyId = '', name = 'Rav
     replyId,
     rawType: replyId ? 'interactive' : 'text',
   });
-  return (mock().outbox.get(phone) ?? []).slice(before).map((m) => m.msg);
+  return mock().messagesFor(phone).slice(before).map((m) => m.msg);
 }
 
-export const tap = (phone: string, id: string) => say(phone, '', id);
+export const tap = (phone: string, id: string, name?: string) => say(phone, '', id, name);
 
 /** All reply ids offered by a set of messages (buttons + list rows). */
 export function optionIds(msgs: OutboundMessage[]): string[] {
   return msgs.flatMap((m) => (m.kind === 'buttons' ? m.buttons.map((b) => b.id) : m.kind === 'list' ? m.sections.flatMap((s) => s.rows.map((r) => r.id)) : []));
 }
 
+export function optionTitles(msgs: OutboundMessage[]): string[] {
+  return msgs.flatMap((m) => (m.kind === 'buttons' ? m.buttons.map((b) => b.title) : m.kind === 'list' ? m.sections.flatMap((s) => s.rows.map((r) => r.title)) : []));
+}
+
 export function bodyText(msgs: OutboundMessage[]): string {
-  return msgs.map((m) => (m.kind === 'text' ? m.text : m.kind === 'template' ? m.fallbackText : m.body)).join('\n---\n');
+  return msgs
+    .map((m) => (m.kind === 'text' ? m.text : m.kind === 'template' ? m.fallbackText : m.kind === 'image' ? (m.caption ?? '') : m.body))
+    .join('\n---\n');
 }

@@ -1,11 +1,14 @@
 import { config } from '../config.js';
-import { run } from '../db/index.js';
+import { all, run } from '../db/index.js';
+import { waCredentials } from '../services/tenants.js';
+import { tid } from '../tenant.js';
 import { truncate } from '../utils/misc.js';
 import { LIMITS, renderPlain, type OutboundMessage } from './types.js';
 
 export interface WhatsAppTransport {
   send(to: string, msg: OutboundMessage): Promise<string | null>;
   markRead?(messageId: string): Promise<void>;
+  downloadMedia?(mediaId: string): Promise<{ data: Buffer; mime: string } | null>;
 }
 
 /** Converts our message shape into a Cloud API payload, enforcing Meta's length limits. */
@@ -16,6 +19,8 @@ export function toCloudPayload(to: string, m: OutboundMessage): Record<string, u
   switch (m.kind) {
     case 'text':
       return { ...base, type: 'text', text: { body: truncate(m.text, LIMITS.text), preview_url: true } };
+    case 'image':
+      return { ...base, type: 'image', image: { link: m.url, ...(m.caption ? { caption: truncate(m.caption, LIMITS.caption) } : {}) } };
     case 'buttons':
       return {
         ...base,
@@ -49,7 +54,6 @@ export function toCloudPayload(to: string, m: OutboundMessage): Record<string, u
           };
         })
         .filter((s) => s.rows.length > 0);
-      // Meta requires section titles when there is more than one section
       if (sections.length > 1) sections.forEach((s, i) => ((s as { title?: string }).title ??= `Options ${i + 1}`));
       return {
         ...base,
@@ -88,63 +92,98 @@ export function toCloudPayload(to: string, m: OutboundMessage): Record<string, u
   }
 }
 
-export class CloudApiTransport implements WhatsAppTransport {
-  private url = `https://graph.facebook.com/${config.whatsapp.apiVersion}/${config.whatsapp.phoneNumberId}/messages`;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-  private async post(payload: Record<string, unknown>, attempt = 1): Promise<Record<string, unknown>> {
-    const res = await fetch(this.url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${config.whatsapp.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!res.ok) {
-      // retry transient errors (rate limit / server errors) with backoff
+/** Official Meta WhatsApp Cloud API. Credentials are per tenant (falling back to .env). */
+export class CloudApiTransport implements WhatsAppTransport {
+  private async call(path: string, init: RequestInit, attempt = 1): Promise<Response> {
+    const { token } = waCredentials();
+    try {
+      const res = await fetch(`https://graph.facebook.com/${config.whatsapp.apiVersion}/${path}`, {
+        ...init,
+        headers: { Authorization: `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+        signal: AbortSignal.timeout(15_000),
+      });
       if ((res.status === 429 || res.status >= 500) && attempt < 3) {
-        await new Promise((r) => setTimeout(r, 500 * attempt * attempt));
-        return this.post(payload, attempt + 1);
+        await sleep(400 * attempt * attempt);
+        return this.call(path, init, attempt + 1);
       }
-      throw new Error(`WhatsApp API ${res.status}: ${JSON.stringify(json.error ?? json)}`);
+      return res;
+    } catch (err) {
+      // network failure / timeout: retry with backoff, then let the outbox retry later
+      if (attempt < 3) {
+        await sleep(400 * attempt * attempt);
+        return this.call(path, init, attempt + 1);
+      }
+      throw err;
     }
-    return json;
   }
 
   async send(to: string, msg: OutboundMessage): Promise<string | null> {
-    const json = await this.post(toCloudPayload(to, msg));
-    const messages = json.messages as { id: string }[] | undefined;
-    return messages?.[0]?.id ?? null;
+    const { phoneNumberId } = waCredentials();
+    const res = await this.call(`${phoneNumberId}/messages`, { method: 'POST', body: JSON.stringify(toCloudPayload(to, msg)) });
+    const json = (await res.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: unknown };
+    if (!res.ok) throw new Error(`WhatsApp API ${res.status}: ${JSON.stringify(json.error ?? json)}`);
+    return json.messages?.[0]?.id ?? null;
   }
 
   async markRead(messageId: string) {
-    await this.post({ messaging_product: 'whatsapp', status: 'read', message_id: messageId }).catch(() => undefined);
+    const { phoneNumberId } = waCredentials();
+    await this.call(`${phoneNumberId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: messageId }),
+    }).catch(() => undefined);
+  }
+
+  /** Downloads an inbound image/document (payment screenshot) so the owner can view it later. */
+  async downloadMedia(mediaId: string) {
+    const meta = await this.call(encodeURIComponent(mediaId), { method: 'GET' });
+    if (!meta.ok) return null;
+    const { url, mime_type } = (await meta.json()) as { url: string; mime_type: string };
+    const { token } = waCredentials();
+    const file = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) });
+    if (!file.ok) return null;
+    return { data: Buffer.from(await file.arrayBuffer()), mime: mime_type.split(';')[0]!.trim() };
   }
 }
 
-/** In-memory transport for local development and the dashboard simulator. */
+/** In-memory transport for development, tests and the WhatsApp simulator. */
 export class MockTransport implements WhatsAppTransport {
   outbox = new Map<string, { id: string; at: number; msg: OutboundMessage }[]>();
+  /** set to make the next N sends fail (tests network failures) */
+  failNext = 0;
   private seq = 0;
 
+  key(to: string) {
+    return `${tid()}:${to}`;
+  }
+
   async send(to: string, msg: OutboundMessage) {
-    const id = `mock.${Date.now()}.${++this.seq}`;
-    const list = this.outbox.get(to) ?? [];
-    list.push({ id, at: Date.now(), msg });
-    if (list.length > 200) list.splice(0, list.length - 200);
-    this.outbox.set(to, list);
-    if (!config.isProduction && process.env.NODE_ENV !== 'test') {
-      console.log(`\n📤 → ${to}\n${renderPlain(msg).replace(/^/gm, '   ')}`);
+    if (this.failNext > 0) {
+      this.failNext--;
+      throw new Error('mock network failure');
     }
+    const id = `mock.${Date.now()}.${++this.seq}`;
+    const k = this.key(to);
+    const list = this.outbox.get(k) ?? [];
+    list.push({ id, at: Date.now(), msg });
+    if (list.length > 300) list.splice(0, list.length - 300);
+    this.outbox.set(k, list);
+    if (!config.isProduction && !config.isTest) console.log(`\n📤 [t${tid()}] → ${to}\n${renderPlain(msg).replace(/^/gm, '   ')}`);
     return id;
   }
 
+  messagesFor(to: string) {
+    return this.outbox.get(this.key(to)) ?? [];
+  }
+
   clear(to?: string) {
-    if (to) this.outbox.delete(to);
+    if (to) this.outbox.delete(this.key(to));
     else this.outbox.clear();
   }
 }
 
-let transport: WhatsAppTransport =
-  config.whatsapp.mode === 'cloud' ? new CloudApiTransport() : new MockTransport();
+let transport: WhatsAppTransport = config.whatsapp.mode === 'cloud' ? new CloudApiTransport() : new MockTransport();
 
 export const getTransport = () => transport;
 export const setTransport = (t: WhatsAppTransport) => {
@@ -152,8 +191,11 @@ export const setTransport = (t: WhatsAppTransport) => {
 };
 export const isMock = () => transport instanceof MockTransport;
 
-/** Sends a message and records it in the conversation log. Never throws. */
-export async function sendMessage(to: string, msg: OutboundMessage, opts: { adminId?: number } = {}): Promise<boolean> {
+/**
+ * Sends a message and records it in the conversation log. Never throws:
+ * failures are kept with their payload and retried by the scheduler.
+ */
+export async function sendMessage(to: string, msg: OutboundMessage): Promise<boolean> {
   let waId: string | null = null;
   let ok = true;
   try {
@@ -164,16 +206,39 @@ export async function sendMessage(to: string, msg: OutboundMessage, opts: { admi
   }
   try {
     run(
-      `INSERT INTO messages (phone, direction, wa_message_id, type, body, sent_by_admin, created_at) VALUES (?, 'out', ?, ?, ?, ?, ?)`,
+      `INSERT INTO messages (tenant_id, phone, direction, wa_message_id, type, body, status, payload, created_at)
+       VALUES (?, ?, 'out', ?, ?, ?, ?, ?, ?)`,
+      tid(),
       to,
       waId,
-      ok ? msg.kind : `${msg.kind}:failed`,
+      msg.kind,
       renderPlain(msg),
-      opts.adminId ?? null,
+      ok ? 'sent' : 'failed',
+      ok ? null : JSON.stringify(msg),
       Date.now(),
     );
   } catch (err) {
     console.error('[whatsapp] failed to log message', err);
   }
   return ok;
+}
+
+/** Retries failed sends of the current tenant (up to 4 attempts within an hour). */
+export async function retryFailedSends(nowMs = Date.now()): Promise<number> {
+  const rows = all<{ id: number; phone: string; payload: string; attempts: number }>(
+    "SELECT id, phone, payload, attempts FROM messages WHERE tenant_id = ? AND status = 'failed' AND payload IS NOT NULL AND attempts < 4 AND created_at > ? ORDER BY id LIMIT 20",
+    tid(),
+    nowMs - 3_600_000,
+  );
+  let sent = 0;
+  for (const r of rows) {
+    try {
+      const waId = await transport.send(r.phone, JSON.parse(r.payload) as OutboundMessage);
+      run("UPDATE messages SET status = 'sent', wa_message_id = ?, payload = NULL, attempts = attempts + 1 WHERE id = ?", waId, r.id);
+      sent++;
+    } catch {
+      run('UPDATE messages SET attempts = attempts + 1 WHERE id = ?', r.id);
+    }
+  }
+  return sent;
 }

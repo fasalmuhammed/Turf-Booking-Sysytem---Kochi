@@ -1,72 +1,27 @@
-export interface Location {
+export interface Tenant {
   id: number;
+  slug: string;
   name: string;
-  address: string;
-  maps_url: string;
-  contact_phone: string;
+  booking_prefix: string;
+  booking_seq: number;
+  wa_phone_number_id: string | null;
+  wa_token: string;
   active: number;
   created_at: number;
 }
 
 export interface Turf {
   id: number;
-  location_id: number;
+  tenant_id: number;
   name: string;
   sports: string;
-  description: string;
-  open_minute: number;
-  close_minute: number;
-  slot_minutes: number;
-  base_price: number;
-  advance_percent: number;
-  max_slots_per_booking: number;
-  closed_days: string;
   active: number;
-  sort_order: number;
-  created_at: number;
-  updated_at: number;
-}
-
-export interface PriceRule {
-  id: number;
-  turf_id: number;
-  label: string;
-  days: string;
-  start_minute: number;
-  end_minute: number;
-  price: number;
-}
-
-export interface Offer {
-  id: number;
-  turf_id: number | null;
-  title: string;
-  description: string;
-  discount_type: 'percent' | 'flat';
-  discount_value: number;
-  valid_from: string | null;
-  valid_to: string | null;
-  days: string;
-  start_minute: number | null;
-  end_minute: number | null;
-  min_slots: number;
-  active: number;
-  created_at: number;
-}
-
-export interface SlotBlock {
-  id: number;
-  turf_id: number;
-  date: string;
-  start_minute: number;
-  end_minute: number;
-  reason: string;
-  created_by: number | null;
   created_at: number;
 }
 
 export interface Customer {
   id: number;
+  tenant_id: number;
   phone: string;
   name: string;
   whatsapp_name: string;
@@ -75,11 +30,12 @@ export interface Customer {
   last_seen_at: number;
 }
 
-export type BookingStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'expired' | 'completed' | 'no_show';
-export type PaymentStatus = 'unpaid' | 'verification_pending' | 'advance_paid' | 'paid' | 'refund_pending' | 'refunded';
+export type BookingStatus = 'held' | 'pending_payment' | 'pending_verification' | 'confirmed' | 'completed' | 'cancelled' | 'expired';
+export type PaymentStatus = 'unpaid' | 'pending_verification' | 'partially_paid' | 'paid' | 'rejected' | 'refunded';
 
 export interface Booking {
   id: number;
+  tenant_id: number;
   code: string;
   turf_id: number;
   customer_id: number;
@@ -88,12 +44,10 @@ export interface Booking {
   end_minute: number;
   contact_name: string;
   contact_phone: string;
-  gross_amount: number;
-  discount_amount: number;
   total_amount: number;
-  offer_title: string;
-  payment_option: 'advance' | 'full';
-  amount_required: number;
+  discount_amount: number;
+  price_note: string;
+  advance_amount: number;
   amount_paid: number;
   status: BookingStatus;
   payment_status: PaymentStatus;
@@ -101,36 +55,39 @@ export interface Booking {
   reschedule_count: number;
   reminder_sent_at: number | null;
   cancel_reason: string;
-  refund_amount: number;
-  source: string;
+  refund_due: number;
+  source: 'whatsapp' | 'owner';
   notes: string;
   created_at: number;
   updated_at: number;
   confirmed_at: number | null;
   cancelled_at: number | null;
+  completed_at: number | null;
 }
+
+export type PaymentKind = 'advance' | 'balance' | 'refund';
 
 export interface Payment {
   id: number;
+  tenant_id: number;
   booking_id: number;
   amount: number;
   method: string;
+  kind: PaymentKind;
   reference: string;
-  status: 'pending' | 'success' | 'failed' | 'refunded';
+  media_id: string;
+  media_file: string;
+  status: 'pending' | 'verified' | 'rejected';
   provider_id: string;
+  idempotency_key: string | null;
   note: string;
+  reject_reason: string;
   created_at: number;
   verified_at: number | null;
   verified_by: number | null;
 }
 
-export interface Faq {
-  id: number;
-  question: string;
-  answer: string;
-  sort_order: number;
-  active: number;
-}
-
-/** Statuses that occupy a slot on the calendar. */
-export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = ['pending_payment', 'confirmed', 'completed', 'no_show'];
+/** Statuses whose booking occupies its slot (and holds slot_locks). */
+export const LIVE_STATUSES: BookingStatus[] = ['held', 'pending_payment', 'pending_verification', 'confirmed'];
+/** Statuses that still occupy the slot on the calendar (live + completed). */
+export const OCCUPYING_STATUSES: BookingStatus[] = [...LIVE_STATUSES, 'completed'];

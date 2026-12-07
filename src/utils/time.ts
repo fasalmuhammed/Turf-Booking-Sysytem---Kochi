@@ -150,3 +150,74 @@ export function durationLabel(minutes: number): string {
   if (h) return `${h} hr${h > 1 ? 's' : ''}`;
   return `${m} min`;
 }
+
+function clock(minute: number) {
+  const m = ((minute % 1440) + 1440) % 1440;
+  const h = Math.floor(m / 60);
+  return { h12: h % 12 === 0 ? 12 : h % 12, mm: m % 60, ap: h < 12 ? 'AM' : 'PM' };
+}
+
+/** 1140, 1200 → "7–8 PM"; 1380, 1440 → "11 PM–12 AM"; 1110, 1170 → "6:30–7:30 PM". */
+export function compactRange(start: number, end: number): string {
+  const a = clock(start);
+  const b = clock(end);
+  const t = (c: ReturnType<typeof clock>) => `${c.h12}${c.mm ? `:${pad(c.mm)}` : ''}`;
+  return a.ap === b.ap ? `${t(a)}–${t(b)} ${b.ap}` : `${t(a)} ${a.ap}–${t(b)} ${b.ap}`;
+}
+
+/** Calendar date on which minute `minute` of operating date `date` falls (late-night slots fall on the next day). */
+export const calendarDay = (date: string, minute: number) => (minute >= 1440 ? addDays(date, Math.floor(minute / 1440)) : date);
+
+/** "Today", "Tomorrow" or "Mon, 15 Dec". */
+export function dayLabel(day: string, nowMs = Date.now()): string {
+  const d = diffDays(day, today(nowMs));
+  if (d === 0) return 'Today';
+  if (d === 1) return 'Tomorrow';
+  return formatDate(day);
+}
+
+const MONTH_INDEX: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+const WEEKDAY_INDEX: Record<string, number> = {
+  sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, wednesday: 3,
+  thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6,
+};
+
+/**
+ * Understands what customers type for a date: "today", "tomorrow", "friday",
+ * "15", "15/12", "15-12-2026", "15 dec", "dec 15", "2026-12-15".
+ * Returns the next matching calendar date (never in the past) or null.
+ */
+export function parseUserDate(input: string, nowMs = Date.now()): string | null {
+  const s = input.trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/[,.]/g, ' ').replace(/\s+/g, ' ');
+  const t = today(nowMs);
+  const [ty, tm] = parseDate(t);
+  if (/^(today|tonight|now)$/.test(s)) return t;
+  if (/^(tomorrow|tmrw|tmr|tom)$/.test(s)) return addDays(t, 1);
+  if (/^(day after tomorrow|day after)$/.test(s)) return addDays(t, 2);
+  const wd = WEEKDAY_INDEX[s.replace(/^(this|next|on) /, '')];
+  if (wd !== undefined) return addDays(t, (wd - weekday(t) + 7) % 7);
+  let y: number | undefined;
+  let m: number | undefined;
+  let d: number | undefined;
+  let r: RegExpExecArray | null;
+  if ((r = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) [y, m, d] = [Number(r[1]), Number(r[2]), Number(r[3])];
+  else if ((r = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/.exec(s))) [d, m, y] = [Number(r[1]), Number(r[2]), r[3] ? Number(r[3].length === 2 ? `20${r[3]}` : r[3]) : undefined];
+  else if ((r = /^(\d{1,2}) ([a-z]{3,9})(?: (\d{4}))?$/.exec(s)) && MONTH_INDEX[r[2]!.slice(0, 3)]) [d, m, y] = [Number(r[1]), MONTH_INDEX[r[2]!.slice(0, 3)], r[3] ? Number(r[3]) : undefined];
+  else if ((r = /^([a-z]{3,9}) (\d{1,2})(?: (\d{4}))?$/.exec(s)) && MONTH_INDEX[r[1]!.slice(0, 3)]) [m, d, y] = [MONTH_INDEX[r[1]!.slice(0, 3)], Number(r[2]), r[3] ? Number(r[3]) : undefined];
+  else if ((r = /^(\d{1,2})$/.exec(s))) d = Number(r[1]);
+  else return null;
+
+  const build = (yy: number, mm: number, dd: number) => `${yy}-${pad(mm)}-${pad(dd)}`;
+  if (y !== undefined && m !== undefined) {
+    const v = build(y, m, d!);
+    return isValidDate(v) ? v : null;
+  }
+  // no year (and maybe no month): pick the next occurrence that isn't in the past
+  const candidates: string[] = [];
+  if (m !== undefined) candidates.push(build(ty, m, d!), build(ty + 1, m, d!));
+  else for (let k = 0; k < 3; k++) {
+    const mm = ((tm - 1 + k) % 12) + 1;
+    candidates.push(build(ty + Math.floor((tm - 1 + k) / 12), mm, d!));
+  }
+  return candidates.find((c) => isValidDate(c) && c >= t) ?? null;
+}

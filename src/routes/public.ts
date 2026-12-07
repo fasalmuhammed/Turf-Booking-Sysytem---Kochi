@@ -1,66 +1,95 @@
+import fs from 'node:fs';
 import express, { type Request, type Response } from 'express';
 import QRCode from 'qrcode';
-import { html } from '../admin/html.js';
-import { afterPayment } from '../bot/notify.js';
-import { getBookingByCode, recordPayment } from '../services/bookings.js';
-import { amountDue, upiLink, verifyPaymentToken, verifyRazorpaySignature } from '../services/payments.js';
-import { getSetting } from '../services/settings.js';
+import { bookingDay, bookingTime } from '../bot/messages.js';
+import { get } from '../db/index.js';
+import { amountDue, getBookingByCode, recordPayment } from '../services/bookings.js';
+import * as effects from '../services/effects.js';
+import { mediaPath, MIME, upiLink, verifyPaymentToken, verifyRazorpaySignature } from '../services/payments.js';
+import { getSetting, turfName } from '../services/settings.js';
+import type { Tenant } from '../types.js';
+import { runWithTenant } from '../tenant.js';
+import { esc } from '../utils/html.js';
 import { rupees } from '../utils/misc.js';
-import { formatDateLong, formatRange } from '../utils/time.js';
+
+const tenantBySlug = (slug: string) => get<Tenant>('SELECT * FROM tenants WHERE slug = ? AND active = 1', slug);
 
 export function publicRouter() {
   const router = express.Router();
 
   router.get('/healthz', (_req, res) => {
+    get('SELECT 1');
     res.json({ ok: true, time: new Date().toISOString() });
   });
 
-  /** Customer-facing UPI payment page (QR code + "open UPI app" button). Linked from WhatsApp. */
-  router.get('/pay/:code', async (req: Request, res: Response) => {
-    const code = String(req.params.code ?? '').toUpperCase();
-    const token = String(req.query.t ?? '');
-    const b = /^TB[0-9A-Z]{6}$/.test(code) && verifyPaymentToken(code, token) ? getBookingByCode(code) : undefined;
+  /** Customer-facing UPI payment page (deep link + QR). Linked from WhatsApp; signed per booking. */
+  router.get('/pay/:slug/:code', async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    if (!b) {
-      res.status(404).send(payPage('Link not valid', html`<p>This payment link is invalid or has expired.</p>`));
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+    const slug = String(req.params.slug ?? '');
+    const code = String(req.params.code ?? '').toUpperCase();
+    const tenant = /^[a-z0-9-]{1,40}$/.test(slug) && /^[A-Z0-9]{3,12}$/.test(code) ? tenantBySlug(slug) : undefined;
+    if (!tenant || !verifyPaymentToken(slug, code, String(req.query.t ?? ''))) {
+      res.status(404).send(page('Link not valid', 'Payment', '<p class="muted">This payment link is invalid or has expired.</p>'));
       return;
     }
-    const due = amountDue(b);
-    const link = upiLink(b, due);
-    let body;
-    if (b.status === 'confirmed' && due === 0) {
-      body = html`<div class="ok">✅ This booking is confirmed and fully paid.</div>`;
-    } else if (b.status !== 'pending_payment' && b.status !== 'confirmed') {
-      body = html`<div class="warn">This booking is ${b.status.replace('_', ' ')}. Please return to WhatsApp for help.</div>`;
-    } else if (!link) {
-      body = html`<div class="warn">Online UPI payment isn't set up yet. Our team will share payment details on WhatsApp.</div>`;
-    } else {
-      const qr = await QRCode.toDataURL(link, { margin: 1, width: 260 });
-      body = html`
-        <div class="amount">${rupees(due)}</div>
-        <p class="muted">${b.payment_option === 'advance' && b.status === 'pending_payment' ? 'Advance payment' : 'Amount due'} for booking <b>${b.code}</b></p>
-        <a class="btn" href="${link}">Pay with UPI app</a>
-        <p class="muted small">On a computer? Scan this QR with any UPI app:</p>
-        <div class="qr-box"><img class="qr" src="${qr}" alt="UPI QR code" width="260" height="260"></div>
-        <p class="small">UPI ID: <b>${getSetting('upi_vpa')}</b><br>Note: <b>${b.code}</b></p>
-        <div class="steps">After paying, go back to WhatsApp, tap <b>“I’ve paid”</b> and send the UPI reference number (UTR).</div>`;
-    }
-    res.send(
-      payPage(
-        `Pay for ${b.code}`,
-        html`
-          <h2>${b.turf_name}</h2>
-          <p class="muted">${b.location_name}<br>${formatDateLong(b.date)} · ${formatRange(b.start_minute, b.end_minute)}</p>
-          ${body}`,
-      ),
-    );
+    await runWithTenant(tenant.id, async () => {
+      const b = getBookingByCode(code);
+      if (!b) {
+        res.status(404).send(page('Link not valid', turfName(), '<p class="muted">This payment link is invalid or has expired.</p>'));
+        return;
+      }
+      const due = amountDue(b);
+      const link = upiLink(b, due);
+      const head = `<p class="muted">${esc(bookingDay(b))} · ${esc(bookingTime(b))}<br>Booking <b>${esc(b.code)}</b></p>`;
+      let content: string;
+      if (b.status === 'confirmed' || b.status === 'completed') {
+        content = `${head}<div class="note ok">✅ This booking is confirmed.${due > 0 ? ` Balance of ${esc(rupees(due))} is payable at the venue.` : ''}</div>`;
+      } else if (b.status === 'pending_verification') {
+        content = `${head}<div class="note">⏳ Your payment is being verified. You'll get a WhatsApp message once it's confirmed.</div>`;
+      } else if (b.status !== 'pending_payment' && b.status !== 'held') {
+        content = `${head}<div class="note warn">This booking is ${esc(b.status.replace('_', ' '))}. Please return to WhatsApp.</div>`;
+      } else if (!link) {
+        content = `${head}<div class="note warn">Online UPI payment isn't set up yet. The turf will share payment details on WhatsApp.</div>`;
+      } else {
+        const ownQr = getSetting('upi_qr_file') && mediaPath(getSetting('upi_qr_file'));
+        const qr = ownQr ? `/qr/${esc(slug)}/${esc(getSetting('upi_qr_file'))}` : await QRCode.toDataURL(link, { margin: 1, width: 240, color: { dark: '#0B1B3F' } });
+        content = `${head}
+          <div class="amount">${esc(rupees(due))}</div>
+          <p class="muted small">Advance payment</p>
+          <a class="btn" href="${esc(link)}">Pay with any UPI app</a>
+          <div class="qr"><img src="${qr}" alt="UPI QR code" width="240" height="240"></div>
+          <p class="small">UPI ID <b>${esc(getSetting('upi_id'))}</b><br>Add note <b>${esc(b.code)}</b></p>
+          <div class="note">After paying, go back to WhatsApp and send the <b>UPI reference number</b> or a <b>screenshot</b>.</div>`;
+      }
+      res.send(page(`Pay · ${b.code}`, turfName(), content));
+    });
   });
 
-  /** Razorpay → payment_link.paid confirms the booking automatically. */
+  /** Owner-uploaded UPI QR image (sent to customers as a WhatsApp image). */
+  router.get('/qr/:slug/:file', (req, res) => {
+    const tenant = tenantBySlug(String(req.params.slug ?? ''));
+    if (!tenant) {
+      res.sendStatus(404);
+      return;
+    }
+    runWithTenant(tenant.id, () => {
+      const file = String(req.params.file ?? '');
+      const p = file === getSetting('upi_qr_file') ? mediaPath(file) : null;
+      if (!p) {
+        res.sendStatus(404);
+        return;
+      }
+      res.setHeader('Content-Type', MIME[p.split('.').pop()!] ?? 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      fs.createReadStream(p).pipe(res);
+    });
+  });
+
+  /** Optional gateway: Razorpay payment_link.paid confirms the booking automatically (idempotent by payment id). */
   router.post('/webhooks/razorpay', async (req: Request, res: Response) => {
-    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
-    if (!rawBody || !verifyRazorpaySignature(rawBody, req.header('x-razorpay-signature'))) {
+    if (!req.rawBody || !verifyRazorpaySignature(req.rawBody, req.header('x-razorpay-signature'))) {
       res.sendStatus(401);
       return;
     }
@@ -69,27 +98,28 @@ export function publicRouter() {
       const event = req.body as {
         event: string;
         payload?: {
-          payment_link?: { entity?: { notes?: { booking_code?: string } } };
-          payment?: { entity?: { id: string; amount: number; method?: string; vpa?: string; acquirer_data?: { upi_transaction_id?: string; rrn?: string } } };
+          payment_link?: { entity?: { notes?: { booking_code?: string; tenant_id?: string } } };
+          payment?: { entity?: { id: string; amount: number; method?: string; acquirer_data?: { upi_transaction_id?: string; rrn?: string } } };
         };
       };
       if (event.event !== 'payment_link.paid') return;
-      const code = event.payload?.payment_link?.entity?.notes?.booking_code;
+      const notes = event.payload?.payment_link?.entity?.notes;
       const payment = event.payload?.payment?.entity;
-      if (!code || !payment) return;
-      const b = getBookingByCode(code);
-      if (!b) {
-        console.warn('[razorpay] paid link for unknown booking', code);
-        return;
-      }
-      const amount = Math.round(payment.amount / 100);
-      const result = recordPayment(b.id, {
-        amount,
-        method: `razorpay${payment.method ? ':' + payment.method : ''}`,
-        reference: payment.acquirer_data?.upi_transaction_id ?? payment.acquirer_data?.rrn ?? payment.id,
-        providerId: payment.id,
+      const tenantId = Number(notes?.tenant_id);
+      if (!notes?.booking_code || !payment || !Number.isInteger(tenantId) || tenantId <= 0) return;
+      await runWithTenant(tenantId, async () => {
+        const b = getBookingByCode(notes.booking_code!);
+        if (!b) return;
+        const result = recordPayment(b.id, {
+          amount: Math.round(payment.amount / 100),
+          method: `razorpay${payment.method ? `:${payment.method}` : ''}`,
+          reference: payment.acquirer_data?.upi_transaction_id ?? payment.acquirer_data?.rrn ?? payment.id,
+          providerId: payment.id,
+          actor: 'system',
+          actorId: null,
+        });
+        await effects.onPaymentVerified(result);
       });
-      await afterPayment(result, amount);
     } catch (err) {
       console.error('[razorpay] webhook handling failed', err);
     }
@@ -98,155 +128,20 @@ export function publicRouter() {
   return router;
 }
 
-function payPage(title: string, content: unknown) {
-  return html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="robots" content="noindex" />
-        <title>${title} · ${getSetting('business_name')}</title>
-        <style>
-          *, *::before, *::after { box-sizing: border-box; }
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background: radial-gradient(circle at 50% 0%, #ecfdf5 0%, #f8fafc 60%, #f1f5f9 100%);
-            margin: 0;
-            padding: 24px 16px 48px;
-            color: #0f172a;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            -webkit-font-smoothing: antialiased;
-          }
-          .card {
-            width: 100%;
-            max-width: 440px;
-            margin: 0 auto;
-            background: #ffffff;
-            border-radius: 20px;
-            padding: 32px 28px;
-            text-align: center;
-            box-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(226, 232, 240, 0.8);
-            animation: payCardIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
-          }
-          @keyframes payCardIn {
-            from { opacity: 0; transform: translateY(14px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-          }
-          .brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 14px;
-            border-radius: 9999px;
-            background: #ecfdf5;
-            color: #047857;
-            font-weight: 700;
-            font-size: 13px;
-            letter-spacing: 0.02em;
-            text-transform: uppercase;
-            border: 1px solid #a7f3d0;
-            margin-bottom: 8px;
-          }
-          h2 {
-            margin: 12px 0 4px;
-            font-size: 20px;
-            font-weight: 750;
-            color: #0f172a;
-            letter-spacing: -0.015em;
-          }
-          .muted { color: #64748b; line-height: 1.45; }
-          .small { font-size: 13px; }
-          .amount {
-            font-size: 44px;
-            font-weight: 850;
-            color: #0f172a;
-            margin: 16px 0 2px;
-            letter-spacing: -0.03em;
-            line-height: 1;
-          }
-          .btn {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            background: #059669;
-            color: #ffffff;
-            text-decoration: none;
-            padding: 14px 20px;
-            border-radius: 12px;
-            font-weight: 600;
-            margin: 20px 0 16px;
-            font-size: 16px;
-            box-shadow: 0 4px 14px rgba(5, 150, 105, 0.3);
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-          }
-          .btn:hover {
-            background: #10b981;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-            color: #ffffff;
-          }
-          .btn:active {
-            transform: translateY(0) scale(0.98);
-          }
-          .qr-box {
-            margin: 16px auto;
-            display: inline-block;
-            padding: 10px;
-            background: #ffffff;
-            border-radius: 16px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-            transition: transform 0.2s ease;
-          }
-          .qr-box:hover {
-            transform: scale(1.02);
-          }
-          .qr {
-            display: block;
-            border-radius: 8px;
-          }
-          .steps {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 14px 16px;
-            font-size: 13.5px;
-            color: #334155;
-            margin-top: 16px;
-            line-height: 1.45;
-            text-align: left;
-          }
-          .ok {
-            background: #ecfdf5;
-            color: #065f46;
-            border: 1px solid #a7f3d0;
-            padding: 16px;
-            border-radius: 12px;
-            margin-top: 18px;
-            font-weight: 500;
-          }
-          .warn {
-            background: #fffbeb;
-            color: #92400e;
-            border: 1px solid #fde68a;
-            padding: 16px;
-            border-radius: 12px;
-            margin-top: 18px;
-            font-weight: 500;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <div class="brand">⚽ ${getSetting('business_name')}</div>
-          ${content}
-        </div>
-      </body>
-    </html>`.value.replace(/^\s+/gm, '');
+function page(title: string, brand: string, content: string) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0B1B3F"><title>${esc(title)} · ${esc(brand)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;
+font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F4F6FA;color:#0B1B3F;-webkit-font-smoothing:antialiased}
+.card{width:100%;max-width:400px;background:#fff;border:1px solid #E4E8F0;border-radius:20px;padding:28px 24px;text-align:center}
+.brand{font-size:13px;font-weight:600;color:#1F6FEB;letter-spacing:.02em;margin:0 0 4px}h1{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
+.muted{color:#5B6B86;line-height:1.5;margin:8px 0}.small{font-size:13px}.amount{font-size:40px;font-weight:700;letter-spacing:-.02em;margin:18px 0 0}
+.btn{display:block;background:#1F6FEB;color:#fff;text-decoration:none;font-weight:600;padding:15px;border-radius:12px;margin:18px 0 16px;font-size:16px}
+.qr{display:inline-block;padding:10px;border:1px solid #E4E8F0;border-radius:14px}.qr img{display:block;border-radius:6px}
+.note{background:#F4F6FA;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;margin-top:16px;text-align:left}
+.ok{background:#E7F7EF;color:#05603A}.warn{background:#FEF4E6;color:#8A4B08}
+.foot{margin-top:18px;font-size:12px;color:#8A97AD}
+</style></head><body><main class="card"><p class="brand">${esc(brand)}</p><h1>${esc(title.split(' · ')[0] === 'Pay' ? 'Complete your payment' : title)}</h1>
+${content}<p class="foot">Powered by Cloudex</p></main></body></html>`;
 }

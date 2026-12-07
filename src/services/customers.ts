@@ -1,55 +1,36 @@
-import { all, get, run } from '../db/index.js';
+import { get, run } from '../db/index.js';
+import { tid } from '../tenant.js';
 import type { Customer } from '../types.js';
 
+/** Creates or refreshes the customer for a WhatsApp number (name from their WhatsApp profile). */
 export function upsertCustomer(phone: string, whatsappName = ''): Customer {
   const now = Date.now();
   run(
-    `INSERT INTO customers (phone, whatsapp_name, created_at, last_seen_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(phone) DO UPDATE SET last_seen_at = excluded.last_seen_at,
+    `INSERT INTO customers (tenant_id, phone, whatsapp_name, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(tenant_id, phone) DO UPDATE SET last_seen_at = excluded.last_seen_at,
        whatsapp_name = CASE WHEN excluded.whatsapp_name <> '' THEN excluded.whatsapp_name ELSE customers.whatsapp_name END`,
+    tid(),
     phone,
-    whatsappName,
+    whatsappName.trim().slice(0, 60),
     now,
     now,
   );
-  return get<Customer>('SELECT * FROM customers WHERE phone = ?', phone)!;
+  return getCustomerByPhone(phone)!;
 }
 
-export const getCustomer = (id: number) => get<Customer>('SELECT * FROM customers WHERE id = ?', id);
-export const getCustomerByPhone = (phone: string) => get<Customer>('SELECT * FROM customers WHERE phone = ?', phone);
+export const getCustomer = (id: number) => get<Customer>('SELECT * FROM customers WHERE tenant_id = ? AND id = ?', tid(), id);
+export const getCustomerByPhone = (phone: string) => get<Customer>('SELECT * FROM customers WHERE tenant_id = ? AND phone = ?', tid(), phone);
+
+/** Customer for an owner-entered booking; keeps an existing name unless none is set. */
+export function customerForManualBooking(phone: string, name: string): Customer {
+  const c = upsertCustomer(phone);
+  if (!c.name && name) setCustomerName(c.id, name);
+  return getCustomer(c.id)!;
+}
 
 export function setCustomerName(id: number, name: string) {
-  run('UPDATE customers SET name = ? WHERE id = ?', name, id);
+  run('UPDATE customers SET name = ? WHERE tenant_id = ? AND id = ?', name.trim().slice(0, 60), tid(), id);
 }
 
-export function setCustomerNotes(id: number, notes: string) {
-  run('UPDATE customers SET notes = ? WHERE id = ?', notes, id);
-}
-
-export interface CustomerSummary extends Customer {
-  bookings: number;
-  active_bookings: number;
-  total_spent: number;
-  last_booking_date: string | null;
-}
-
-export function listCustomers(search = '', limit = 200): CustomerSummary[] {
-  const q = `%${search.trim()}%`;
-  return all<CustomerSummary>(
-    `SELECT c.*,
-            COUNT(b.id) AS bookings,
-            SUM(CASE WHEN b.status IN ('pending_payment','confirmed') THEN 1 ELSE 0 END) AS active_bookings,
-            COALESCE(SUM(b.amount_paid), 0) AS total_spent,
-            MAX(b.date) AS last_booking_date
-       FROM customers c LEFT JOIN bookings b ON b.customer_id = c.id
-      WHERE (? = '%%' OR c.phone LIKE ? OR c.name LIKE ? OR c.whatsapp_name LIKE ?)
-      GROUP BY c.id
-      ORDER BY c.last_seen_at DESC
-      LIMIT ?`,
-    q,
-    q,
-    q,
-    q,
-    limit,
-  );
-}
+/** Best name we have for a customer, or '' if unknown. */
+export const displayName = (c: Pick<Customer, 'name' | 'whatsapp_name'>) => (c.name || c.whatsapp_name).trim();

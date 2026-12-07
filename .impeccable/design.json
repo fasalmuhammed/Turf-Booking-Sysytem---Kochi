@@ -1,0 +1,635 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T11:30:48+00:00",
+  "title": "Design System: Cloudex",
+  "extensions": {
+    "colorMeta": {
+      "navy": {
+        "role": "neutral",
+        "displayName": "Deep Shell Navy",
+        "canonical": "#0d1b34",
+        "tonalRamp": [
+          "oklch(15.0% 0.008 261.1)",
+          "oklch(26.4% 0.017 261.1)",
+          "oklch(37.9% 0.029 261.1)",
+          "oklch(49.3% 0.041 261.1)",
+          "oklch(60.7% 0.052 261.1)",
+          "oklch(72.1% 0.040 261.1)",
+          "oklch(83.6% 0.028 261.1)",
+          "oklch(95.0% 0.016 261.1)"
+        ]
+      },
+      "on-navy": {
+        "role": "neutral",
+        "displayName": "On Navy White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 89.9)",
+          "oklch(26.4% 0.000 89.9)",
+          "oklch(37.9% 0.000 89.9)",
+          "oklch(49.3% 0.000 89.9)",
+          "oklch(60.7% 0.000 89.9)",
+          "oklch(72.1% 0.000 89.9)",
+          "oklch(83.6% 0.000 89.9)",
+          "oklch(95.0% 0.000 89.9)"
+        ]
+      },
+      "on-navy-muted": {
+        "role": "neutral",
+        "displayName": "On Navy Mist",
+        "canonical": "#b8c3d9",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 264.4)",
+          "oklch(26.4% 0.011 264.4)",
+          "oklch(37.9% 0.019 264.4)",
+          "oklch(49.3% 0.026 264.4)",
+          "oklch(60.7% 0.033 264.4)",
+          "oklch(72.1% 0.025 264.4)",
+          "oklch(83.6% 0.018 264.4)",
+          "oklch(95.0% 0.010 264.4)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Grey-Blue Ground",
+        "canonical": "#f2f4f8",
+        "tonalRamp": [
+          "oklch(15.0% 0.001 264.5)",
+          "oklch(26.4% 0.002 264.5)",
+          "oklch(37.9% 0.003 264.5)",
+          "oklch(49.3% 0.005 264.5)",
+          "oklch(60.7% 0.006 264.5)",
+          "oklch(72.1% 0.004 264.5)",
+          "oklch(83.6% 0.003 264.5)",
+          "oklch(95.0% 0.002 264.5)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 89.9)",
+          "oklch(26.4% 0.000 89.9)",
+          "oklch(37.9% 0.000 89.9)",
+          "oklch(49.3% 0.000 89.9)",
+          "oklch(60.7% 0.000 89.9)",
+          "oklch(72.1% 0.000 89.9)",
+          "oklch(83.6% 0.000 89.9)",
+          "oklch(95.0% 0.000 89.9)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e2e6ee",
+        "tonalRamp": [
+          "oklch(15.0% 0.002 264.5)",
+          "oklch(26.4% 0.004 264.5)",
+          "oklch(37.9% 0.006 264.5)",
+          "oklch(49.3% 0.009 264.5)",
+          "oklch(60.7% 0.011 264.5)",
+          "oklch(72.1% 0.009 264.5)",
+          "oklch(83.6% 0.006 264.5)",
+          "oklch(95.0% 0.003 264.5)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Control Ring",
+        "canonical": "#d3d9e4",
+        "tonalRamp": [
+          "oklch(15.0% 0.002 262.7)",
+          "oklch(26.4% 0.005 262.7)",
+          "oklch(37.9% 0.009 262.7)",
+          "oklch(49.3% 0.013 262.7)",
+          "oklch(60.7% 0.016 262.7)",
+          "oklch(72.1% 0.012 262.7)",
+          "oklch(83.6% 0.009 262.7)",
+          "oklch(95.0% 0.005 262.7)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Navy Ink",
+        "canonical": "#0f1b33",
+        "tonalRamp": [
+          "oklch(15.0% 0.007 262.9)",
+          "oklch(26.4% 0.016 262.9)",
+          "oklch(37.9% 0.028 262.9)",
+          "oklch(49.3% 0.039 262.9)",
+          "oklch(60.7% 0.049 262.9)",
+          "oklch(72.1% 0.038 262.9)",
+          "oklch(83.6% 0.026 262.9)",
+          "oklch(95.0% 0.015 262.9)"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#44506a",
+        "tonalRamp": [
+          "oklch(15.0% 0.007 265.3)",
+          "oklch(26.4% 0.015 265.3)",
+          "oklch(37.9% 0.026 265.3)",
+          "oklch(49.3% 0.036 265.3)",
+          "oklch(60.7% 0.045 265.3)",
+          "oklch(72.1% 0.035 265.3)",
+          "oklch(83.6% 0.024 265.3)",
+          "oklch(95.0% 0.014 265.3)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#5c6781",
+        "tonalRamp": [
+          "oklch(15.0% 0.007 266.9)",
+          "oklch(26.4% 0.014 266.9)",
+          "oklch(37.9% 0.024 266.9)",
+          "oklch(49.3% 0.034 266.9)",
+          "oklch(60.7% 0.043 266.9)",
+          "oklch(72.1% 0.033 266.9)",
+          "oklch(83.6% 0.023 266.9)",
+          "oklch(95.0% 0.013 266.9)"
+        ]
+      },
+      "cloudex-blue": {
+        "role": "primary",
+        "displayName": "Cloudex Blue",
+        "canonical": "#1f6feb",
+        "tonalRamp": [
+          "oklch(15.0% 0.030 259.7)",
+          "oklch(26.4% 0.066 259.7)",
+          "oklch(37.9% 0.113 259.7)",
+          "oklch(49.3% 0.159 259.7)",
+          "oklch(60.7% 0.199 259.7)",
+          "oklch(72.1% 0.153 259.7)",
+          "oklch(83.6% 0.107 259.7)",
+          "oklch(95.0% 0.061 259.7)"
+        ]
+      },
+      "cloudex-blue-ink": {
+        "role": "primary",
+        "displayName": "Cloudex Blue Ink",
+        "canonical": "#1558c9",
+        "tonalRamp": [
+          "oklch(15.0% 0.028 260.7)",
+          "oklch(26.4% 0.062 260.7)",
+          "oklch(37.9% 0.105 260.7)",
+          "oklch(49.3% 0.147 260.7)",
+          "oklch(60.7% 0.185 260.7)",
+          "oklch(72.1% 0.142 260.7)",
+          "oklch(83.6% 0.099 260.7)",
+          "oklch(95.0% 0.056 260.7)"
+        ]
+      },
+      "cloudex-blue-soft": {
+        "role": "primary",
+        "displayName": "Cloudex Blue Soft",
+        "canonical": "#e8f0fe",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 261.8)",
+          "oklch(26.4% 0.007 261.8)",
+          "oklch(37.9% 0.012 261.8)",
+          "oklch(49.3% 0.016 261.8)",
+          "oklch(60.7% 0.020 261.8)",
+          "oklch(72.1% 0.016 261.8)",
+          "oklch(83.6% 0.011 261.8)",
+          "oklch(95.0% 0.006 261.8)"
+        ]
+      },
+      "emerald": {
+        "role": "secondary",
+        "displayName": "Paid Emerald",
+        "canonical": "#0e9f6e",
+        "tonalRamp": [
+          "oklch(15.0% 0.020 162.3)",
+          "oklch(26.4% 0.044 162.3)",
+          "oklch(37.9% 0.074 162.3)",
+          "oklch(49.3% 0.105 162.3)",
+          "oklch(60.7% 0.131 162.3)",
+          "oklch(72.1% 0.101 162.3)",
+          "oklch(83.6% 0.070 162.3)",
+          "oklch(95.0% 0.040 162.3)"
+        ]
+      },
+      "emerald-ink": {
+        "role": "secondary",
+        "displayName": "Emerald Ink",
+        "canonical": "#046c4a",
+        "tonalRamp": [
+          "oklch(15.0% 0.015 162.8)",
+          "oklch(26.4% 0.033 162.8)",
+          "oklch(37.9% 0.056 162.8)",
+          "oklch(49.3% 0.079 162.8)",
+          "oklch(60.7% 0.099 162.8)",
+          "oklch(72.1% 0.076 162.8)",
+          "oklch(83.6% 0.053 162.8)",
+          "oklch(95.0% 0.030 162.8)"
+        ]
+      },
+      "emerald-button": {
+        "role": "secondary",
+        "displayName": "Emerald Button",
+        "canonical": "#0b7a55",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 163.1)",
+          "oklch(26.4% 0.036 163.1)",
+          "oklch(37.9% 0.060 163.1)",
+          "oklch(49.3% 0.085 163.1)",
+          "oklch(60.7% 0.107 163.1)",
+          "oklch(72.1% 0.082 163.1)",
+          "oklch(83.6% 0.057 163.1)",
+          "oklch(95.0% 0.032 163.1)"
+        ]
+      },
+      "emerald-soft": {
+        "role": "secondary",
+        "displayName": "Emerald Soft",
+        "canonical": "#e1f5ec",
+        "tonalRamp": [
+          "oklch(15.0% 0.004 167.1)",
+          "oklch(26.4% 0.008 167.1)",
+          "oklch(37.9% 0.013 167.1)",
+          "oklch(49.3% 0.019 167.1)",
+          "oklch(60.7% 0.024 167.1)",
+          "oklch(72.1% 0.018 167.1)",
+          "oklch(83.6% 0.013 167.1)",
+          "oklch(95.0% 0.007 167.1)"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Owner-Action Amber",
+        "canonical": "#f5a524",
+        "tonalRamp": [
+          "oklch(15.0% 0.024 72.3)",
+          "oklch(26.4% 0.052 72.3)",
+          "oklch(37.9% 0.088 72.3)",
+          "oklch(49.3% 0.124 72.3)",
+          "oklch(60.7% 0.156 72.3)",
+          "oklch(72.1% 0.120 72.3)",
+          "oklch(83.6% 0.084 72.3)",
+          "oklch(95.0% 0.048 72.3)"
+        ]
+      },
+      "amber-ink": {
+        "role": "tertiary",
+        "displayName": "Amber Ink",
+        "canonical": "#7d4a00",
+        "tonalRamp": [
+          "oklch(15.0% 0.015 66.2)",
+          "oklch(26.4% 0.033 66.2)",
+          "oklch(37.9% 0.057 66.2)",
+          "oklch(49.3% 0.080 66.2)",
+          "oklch(60.7% 0.100 66.2)",
+          "oklch(72.1% 0.077 66.2)",
+          "oklch(83.6% 0.054 66.2)",
+          "oklch(95.0% 0.031 66.2)"
+        ]
+      },
+      "amber-soft": {
+        "role": "tertiary",
+        "displayName": "Amber Soft",
+        "canonical": "#fff2d9",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 83.8)",
+          "oklch(26.4% 0.012 83.8)",
+          "oklch(37.9% 0.020 83.8)",
+          "oklch(49.3% 0.028 83.8)",
+          "oklch(60.7% 0.035 83.8)",
+          "oklch(72.1% 0.027 83.8)",
+          "oklch(83.6% 0.019 83.8)",
+          "oklch(95.0% 0.011 83.8)"
+        ]
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Destructive Red",
+        "canonical": "#d93636",
+        "tonalRamp": [
+          "oklch(15.0% 0.030 25.9)",
+          "oklch(26.4% 0.066 25.9)",
+          "oklch(37.9% 0.111 25.9)",
+          "oklch(49.3% 0.157 25.9)",
+          "oklch(60.7% 0.197 25.9)",
+          "oklch(72.1% 0.151 25.9)",
+          "oklch(83.6% 0.106 25.9)",
+          "oklch(95.0% 0.060 25.9)"
+        ]
+      },
+      "red-ink": {
+        "role": "tertiary",
+        "displayName": "Red Ink",
+        "canonical": "#b42323",
+        "tonalRamp": [
+          "oklch(15.0% 0.027 26.8)",
+          "oklch(26.4% 0.059 26.8)",
+          "oklch(37.9% 0.101 26.8)",
+          "oklch(49.3% 0.142 26.8)",
+          "oklch(60.7% 0.178 26.8)",
+          "oklch(72.1% 0.137 26.8)",
+          "oklch(83.6% 0.096 26.8)",
+          "oklch(95.0% 0.054 26.8)"
+        ]
+      },
+      "red-soft": {
+        "role": "tertiary",
+        "displayName": "Red Soft",
+        "canonical": "#fdecec",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 17.5)",
+          "oklch(26.4% 0.006 17.5)",
+          "oklch(37.9% 0.010 17.5)",
+          "oklch(49.3% 0.015 17.5)",
+          "oklch(60.7% 0.018 17.5)",
+          "oklch(72.1% 0.014 17.5)",
+          "oklch(83.6% 0.010 17.5)",
+          "oklch(95.0% 0.006 17.5)"
+        ]
+      },
+      "grey-fill": {
+        "role": "neutral",
+        "displayName": "Blocked Grey",
+        "canonical": "#8792a8",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 264.3)",
+          "oklch(26.4% 0.012 264.3)",
+          "oklch(37.9% 0.020 264.3)",
+          "oklch(49.3% 0.028 264.3)",
+          "oklch(60.7% 0.035 264.3)",
+          "oklch(72.1% 0.027 264.3)",
+          "oklch(83.6% 0.019 264.3)",
+          "oklch(95.0% 0.011 264.3)"
+        ]
+      },
+      "grey-soft": {
+        "role": "neutral",
+        "displayName": "Neutral Wash",
+        "canonical": "#eceff4",
+        "tonalRamp": [
+          "oklch(15.0% 0.001 260.7)",
+          "oklch(26.4% 0.002 260.7)",
+          "oklch(37.9% 0.004 260.7)",
+          "oklch(49.3% 0.006 260.7)",
+          "oklch(60.7% 0.007 260.7)",
+          "oklch(72.1% 0.006 260.7)",
+          "oklch(83.6% 0.004 260.7)",
+          "oklch(95.0% 0.002 260.7)"
+        ]
+      },
+      "played-green": {
+        "role": "secondary",
+        "displayName": "Played Green",
+        "canonical": "#5f9e86",
+        "tonalRamp": [
+          "oklch(15.0% 0.011 167.7)",
+          "oklch(26.4% 0.025 167.7)",
+          "oklch(37.9% 0.042 167.7)",
+          "oklch(49.3% 0.059 167.7)",
+          "oklch(60.7% 0.074 167.7)",
+          "oklch(72.1% 0.057 167.7)",
+          "oklch(83.6% 0.040 167.7)",
+          "oklch(95.0% 0.023 167.7)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Stat values and the booking-detail time; 28px on login; 22px under 360px wide."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen title in the navy band; payment amounts."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heads, form-card heads, customer names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text; inputs at 16px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Stat labels, row meta, help text, booking codes."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Pills, Day Strip scale and legend, tab labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04)",
+        "purpose": "Every resting card, list and stat card."
+      },
+      {
+        "name": "bar-up",
+        "value": "0 -1px 0 #e2e6ee, 0 -6px 20px rgba(13,27,52,0.05)",
+        "purpose": "Tab bar and selection bar."
+      },
+      {
+        "name": "pop",
+        "value": "0 10px 30px rgba(13,27,52,0.16), 0 2px 6px rgba(13,27,52,0.08)",
+        "purpose": "Bottom sheets and toasts."
+      },
+      {
+        "name": "fab",
+        "value": "0 6px 16px rgba(13,27,52,0.22), 0 2px 4px rgba(13,27,52,0.12)",
+        "purpose": "The New booking button only."
+      },
+      {
+        "name": "control-ring",
+        "value": "inset 0 0 0 1px #d3d9e4",
+        "purpose": "Outline for inputs, chips, secondary buttons; 2px blue on focus."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "The single easing curve for all transitions."
+      },
+      {
+        "name": "press",
+        "value": "120ms",
+        "purpose": "Button press scale (0.98)."
+      },
+      {
+        "name": "state",
+        "value": "150-180ms",
+        "purpose": "Background and switch transitions."
+      },
+      {
+        "name": "enter",
+        "value": "220-260ms",
+        "purpose": "Sheets, toasts and the selection bar rising in."
+      },
+      {
+        "name": "flash",
+        "value": "1.6s",
+        "purpose": "Blue-soft highlight on a slot row reached from the Day Strip."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "360px",
+        "purpose": "max-width: smaller stat values, 2-column slot picker."
+      },
+      {
+        "name": "wide",
+        "value": "600px",
+        "purpose": "min-width: 560px column framed on a darker ground."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Default action: Cloudex blue, 48px, 12px radius.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg class=\"ds-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>New booking</button>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-btn { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; appearance:none; border:0; height:48px; padding:0 18px; border-radius:12px; font-weight:600; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition: background-color 150ms var(--ease), transform 120ms var(--ease); } .ds-icon { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; } .ds-btn:active { transform: scale(0.98); } .ds-btn:focus-visible { outline:2px solid var(--blue); outline-offset:2px; } .ds-btn-primary { background:var(--blue); color:#fff; } .ds-btn-primary:hover { background:var(--blue-ink); }"
+    },
+    {
+      "name": "Money Button",
+      "kind": "button",
+      "refersTo": "button-money",
+      "description": "Emerald primary for actions that produce paid or confirmed: Verify, Record payment, Save payment.",
+      "html": "<button class=\"ds-btn ds-btn-money\"><svg class=\"ds-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>Verify</button>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-btn { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; appearance:none; border:0; height:48px; padding:0 18px; border-radius:12px; font-weight:600; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition: background-color 150ms var(--ease), transform 120ms var(--ease); } .ds-icon { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; } .ds-btn:active { transform: scale(0.98); } .ds-btn:focus-visible { outline:2px solid var(--blue); outline-offset:2px; } .ds-btn-money { background:var(--green); color:#fff; } .ds-btn-money:hover { background:#0b8a5f; }"
+    },
+    {
+      "name": "Secondary and Danger Buttons",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White with a 1px inner ring; danger variant in red ink starts a destructive flow.",
+      "html": "<div style=\"display:flex;gap:10px\"><button class=\"ds-btn ds-btn-secondary\">Reschedule</button><button class=\"ds-btn ds-btn-danger\">Cancel booking</button></div>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-btn { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; appearance:none; border:0; height:48px; padding:0 18px; border-radius:12px; font-weight:600; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition: background-color 150ms var(--ease), transform 120ms var(--ease); } .ds-icon { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; } .ds-btn:active { transform: scale(0.98); } .ds-btn:focus-visible { outline:2px solid var(--blue); outline-offset:2px; } .ds-btn-secondary { background:var(--card); color:var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); } .ds-btn-secondary:hover { background:#f6f8fb; } .ds-btn-danger { background:var(--card); color:var(--red-ink); box-shadow: inset 0 0 0 1px #f1c2c2; } .ds-btn-danger:hover { background:var(--red-soft); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "48px white field with a 1px ring that thickens to 2px blue on focus.",
+      "html": "<label class=\"ds-field\"><span>Customer name</span><input placeholder=\"e.g. Rahul\" /></label>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-field { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display:flex; flex-direction:column; gap:6px; color:var(--ink); } .ds-field span { font-size:14px; font-weight:600; } .ds-field input { font:inherit; font-size:16px; min-height:48px; border:0; border-radius:12px; background:var(--card); box-shadow: inset 0 0 0 1px var(--line-2); padding:0 14px; color:var(--ink); } .ds-field input::placeholder { color:#7d879c; } .ds-field input:focus { outline:none; box-shadow: inset 0 0 0 2px var(--blue); }"
+    },
+    {
+      "name": "Status Pills",
+      "kind": "chip",
+      "refersTo": "pill-neutral",
+      "description": "Soft tint, same-hue ink, leading dot. Emerald paid, amber owner must act, red cancelled, grey waiting. Never blue.",
+      "html": "<div class=\"ds-pills\"><span class=\"ds-pill ds-green\">Confirmed</span><span class=\"ds-pill ds-amber\">Verify payment</span><span class=\"ds-pill\">Awaiting payment</span><span class=\"ds-pill ds-red\">Cancelled</span><span class=\"ds-pill ds-free\">Free</span></div>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-pills { display:flex; gap:6px; flex-wrap:wrap; } .ds-pill { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 9px; border-radius:12px; font-size:12.5px; font-weight:600; background:var(--grey-soft); color:var(--ink-2); } .ds-pill::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.9; } .ds-green { background:var(--green-soft); color:var(--green-ink); } .ds-amber { background:var(--amber-soft); color:var(--amber-ink); } .ds-red { background:var(--red-soft); color:var(--red-ink); } .ds-free { background:var(--card); box-shadow: inset 0 0 0 1px var(--line-2); } .ds-free::before { background:transparent; box-shadow: inset 0 0 0 1.5px currentColor; }"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Fully round 36px chips; the selected chip turns solid navy.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Today <span>6</span></button><button class=\"ds-chip\" aria-pressed=\"false\">Upcoming <span>14</span></button><button class=\"ds-chip\" aria-pressed=\"false\">Cancelled</button></div>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-chips { display:flex; gap:8px; } .ds-chip { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; appearance:none; border:0; height:36px; padding:0 14px; border-radius:18px; background:var(--card); box-shadow: inset 0 0 0 1px var(--line-2); color:var(--ink-2); font-size:14px; font-weight:550; display:inline-flex; align-items:center; gap:6px; cursor:pointer; } .ds-chip span { font-size:12px; font-weight:650; opacity:.75; } .ds-chip[aria-pressed='true'] { background:var(--navy); box-shadow:none; color:#fff; } .ds-chip:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }"
+    },
+    {
+      "name": "Stat Cards",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "White 14px card with one soft shadow; turns amber when it needs the owner.",
+      "html": "<div class=\"ds-stats\"><a class=\"ds-stat\" href=\"#\"><span class=\"ds-l\">Bookings today</span><span class=\"ds-v\">8</span><span class=\"ds-h\">3 still to play</span></a><a class=\"ds-stat ds-attn\" href=\"#\"><span class=\"ds-l\">To verify</span><span class=\"ds-v\">2</span><span class=\"ds-h\">Check your UPI app</span></a></div>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; background:var(--ground); padding:12px; } .ds-stat { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-decoration:none; color:var(--ink); background:var(--card); border-radius:14px; box-shadow:var(--shadow); padding:14px 14px 13px; display:flex; flex-direction:column; gap:6px; min-height:96px; transition: transform 120ms var(--ease); } .ds-stat:active { transform:scale(0.985); } .ds-stat:focus-visible { outline:2px solid var(--blue); outline-offset:2px; } .ds-l { font-size:13px; font-weight:500; color:var(--ink-2); } .ds-v { font-size:26px; font-weight:700; letter-spacing:-0.02em; line-height:1.1; font-variant-numeric:tabular-nums; } .ds-h { font-size:12.5px; color:var(--ink-3); margin-top:auto; } .ds-attn { background:var(--amber-soft); box-shadow: inset 0 0 0 1px #f3d79b; } .ds-attn .ds-l, .ds-attn .ds-h { color:var(--amber-ink); }"
+    },
+    {
+      "name": "Day Strip",
+      "kind": "custom",
+      "refersTo": "topbar",
+      "description": "Signature: the operating day as one ribbon of slot cells inside the navy band, with a blue now-marker.",
+      "html": "<div class=\"ds-band\"><div class=\"ds-bar\"><i class=\"p\"></i><i class=\"p c\"></i><i class=\"c\"></i><i class=\"v\"></i><i class=\"h\"></i><i></i><i class=\"b\"></i><i></i><i class=\"c\"></i><i></i><span class=\"ds-now\" style=\"left:31%\"></span></div><div class=\"ds-scale\"><span>6 AM</span><span>3 PM</span><span>1 AM</span></div></div>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-band { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background:var(--navy); padding:16px; border-radius:14px; } .ds-bar { position:relative; display:flex; gap:2px; height:34px; } .ds-bar i { flex:1 1 0; border-radius:4px; background:transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.42); transition: transform 160ms var(--ease); } .ds-bar i:first-child { border-radius:8px 4px 4px 8px; } .ds-bar i:nth-last-child(2) { border-radius:4px 8px 8px 4px; } .ds-bar i:active { transform:scaleY(0.9); } .ds-bar i.p { background:rgba(255,255,255,0.08); box-shadow:none; } .ds-bar i.p.c { background:rgba(14,159,110,0.45); } .ds-bar i.c { background:var(--green); box-shadow:none; } .ds-bar i.v { background:var(--amber); box-shadow:none; } .ds-bar i.h { background:rgba(255,255,255,0.5); box-shadow:none; } .ds-bar i.b { background:var(--grey-fill); box-shadow:none; } .ds-now { position:absolute; top:-5px; bottom:-5px; width:4px; margin-left:-2px; border-radius:2px; background:var(--blue); border:1px solid #fff; } .ds-scale { display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--on-navy-2); font-variant-numeric:tabular-nums; }"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "tabbar",
+      "description": "Five fixed tabs; active tab in blue ink with a 3px blue top bar; amber dot when a tab needs the owner.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab\" aria-current=\"page\" href=\"#\"><svg class=\"ds-icon\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.5 10.5 12 4l8.5 6.5M5.5 9v10.5h5v-6h3v6h5V9\"/></svg>Home</a><a class=\"ds-tab\" href=\"#\"><svg class=\"ds-icon\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4.5 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2ZM4.5 10h15M8.5 3v4M15.5 3v4\"/></svg>Bookings</a><a class=\"ds-tab\" href=\"#\"><svg class=\"ds-icon\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5V17a2.5 2.5 0 0 0 2.5 2.5H20V8H6.5A2.5 2.5 0 0 1 4 7.5ZM16 14h.01\"/></svg><b class=\"ds-dot\"></b>Payments</a></nav>",
+      "css": ":host { --navy:#0d1b34; --on-navy-2:#b8c3d9; --ground:#f2f4f8; --card:#ffffff; --line:#e2e6ee; --line-2:#d3d9e4; --ink:#0f1b33; --ink-2:#44506a; --ink-3:#5c6781; --blue:#1f6feb; --blue-ink:#1558c9; --blue-soft:#e8f0fe; --green:#0e9f6e; --green-ink:#046c4a; --green-soft:#e1f5ec; --amber:#f5a524; --amber-ink:#7d4a00; --amber-soft:#fff2d9; --red:#d93636; --red-ink:#b42323; --red-soft:#fdecec; --grey-fill:#8792a8; --grey-soft:#eceff4; --shadow:0 1px 2px rgba(13,27,52,0.06), 0 2px 8px rgba(13,27,52,0.04); --ease:cubic-bezier(0.22,1,0.36,1); } .ds-tabs { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display:grid; grid-template-columns:repeat(3,1fr); height:64px; background:var(--card); box-shadow: 0 -1px 0 var(--line), 0 -6px 20px rgba(13,27,52,0.05); } .ds-icon { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; } .ds-tab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; text-decoration:none; color:var(--ink-3); font-size:11.5px; font-weight:500; } .ds-tab:hover { color:var(--ink); } .ds-tab:focus-visible { outline:2px solid var(--blue); outline-offset:-4px; border-radius:6px; } .ds-tab[aria-current='page'] { color:var(--blue-ink); font-weight:650; } .ds-tab[aria-current='page']::before { content:''; position:absolute; top:0; left:50%; width:28px; height:3px; margin-left:-14px; border-radius:0 0 3px 3px; background:var(--blue); } .ds-dot { position:absolute; top:9px; left:calc(50% + 8px); width:9px; height:9px; border-radius:50%; background:var(--amber); box-shadow: 0 0 0 2px var(--card); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Day Strip",
+    "overview": "**Creative North Star: \"The Day Strip\"**\n\nThe owner's operating day is the main object of every screen. A deep navy header band holds the business, the date and, on Home and Slots, a full-width ribbon of the day's slots coloured by state with a blue marker at the current time. Everything else sits below on a light grey-blue ground as white, softly rounded cards. The numbers are a quick read; the day itself is the thing being run.\n\nThe system is plain and dense in the way a good operations tool is: one typeface, a tight scale, tabular numerals on every time and rupee amount, line icons drawn as SVG, and colour that always means something. Colour is a vocabulary of exactly four meanings (act, paid, owner must act, destroy), and the rest of the interface is navy, white and grey. It is built for one thumb, outdoors, on a low-end Android phone: 44px minimum targets, 48px controls, no hover-dependent affordances.\n\nThe client's design system is binding (PRODUCT.md): deep navy, Cloudex blue, emerald, amber, white and light grey, Inter, rounded cards, minimal shadows, line icons. No sidebars, no gradients, no tables, no excess charts.",
+    "keyCharacteristics": [
+      "Navy header band over a grey-blue ground; white cards with one soft shadow.",
+      "The Day Strip as the signature view of time.",
+      "Four-meaning colour: blue acts, emerald is paid, amber needs the owner, red destroys.",
+      "Inter only, tabular numerals for money and times.",
+      "1.75px-stroke line icons, inline SVG.",
+      "Five fixed bottom tabs; a blue floating New booking button above them."
+    ],
+    "rules": [
+      {
+        "name": "The Four Meanings Rule",
+        "body": "Blue acts or selects. Emerald is paid or confirmed. Amber means the owner must act. Red destroys. A saturated colour that does not carry one of these four meanings does not belong on the screen.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blue Is Not a Status Rule",
+        "body": "Cloudex blue is reserved for primary actions, selection, links and the Day Strip now-marker. No booking, payment or slot status is ever blue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Waiting Is Grey Rule",
+        "body": "States that wait on the customer (on hold, awaiting payment, unpaid, advance paid, expired, completed, refunded) are neutral grey. Amber is spent only when the next move is the owner's.",
+        "section": "colors"
+      },
+      {
+        "name": "The Money Button Rule",
+        "body": "The primary button of an action that produces the paid or confirmed state is emerald, not blue: Verify, Record payment, Save payment, Mark completed.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every rupee amount, time, date number and booking code is set in tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Weight Not Case Rule",
+        "body": "Hierarchy comes from size and weight (400 / 500 / 600 / 650 / 700). No uppercase labels, no letter-spaced small caps above headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Soft Shadow Rule",
+        "body": "A card at rest has exactly the Card shadow. Heavier shadows belong only to surfaces that float above the page: sheets, toasts, the FAB.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the navy band at the top of every signed-in screen, and put the Day Strip in it on Home and Slots.",
+      "Do use Cloudex blue (#1f6feb) only for primary actions, selection, links and the Day Strip now-marker.",
+      "Do make the primary button emerald for actions that produce the paid or confirmed state (Verify, Record payment, Save payment, Mark completed).",
+      "Do show slot and booking state with a pill (soft tint, ink text, leading dot) and a text label, so status never relies on colour alone.",
+      "Do keep waiting-on-customer states (on hold, awaiting payment) neutral grey.",
+      "Do set every time, amount, date number and booking code in tabular numerals.",
+      "Do draw icons as inline 24px-grid SVG with a 1.75px round stroke.",
+      "Do give every tappable control at least 44px, and every form control 48px.",
+      "Do give every empty list a title, a one-line explanation and the next action."
+    ],
+    "donts": [
+      "Don't use blue for any booking, payment or slot status.",
+      "Don't use amber for anything except \"the owner must act\".",
+      "Don't mark slot or booking state with coloured side stripes on cards or rows; use pills.",
+      "Don't use red except for destructive actions and their outcomes (cancelled, rejected, refund due).",
+      "Don't add gradients, sidebars, data tables or decorative charts (client design system, PRODUCT.md).",
+      "Don't stack a heavier shadow on a resting card; lift is for sheets, toasts and the FAB.",
+      "Don't add uppercase eyebrow or kicker labels above headings; hierarchy comes from size and weight.",
+      "Don't introduce a second typeface or icon font."
+    ]
+  }
+}

@@ -10,7 +10,12 @@
  *    night slots stay attached to the day they belong to.
  *  - Timestamps are epoch milliseconds (INTEGER).
  */
-export const migrations: string[] = [
+import type { DatabaseSync } from 'node:sqlite';
+import { migration2 } from './migration-002-cloudex.js';
+
+export type Migration = string | ((db: DatabaseSync) => void);
+
+export const migrations: Migration[] = [
   /* 1: initial schema */ `
   CREATE TABLE locations (
     id            INTEGER PRIMARY KEY,
@@ -202,4 +207,5 @@ export const migrations: string[] = [
     created_at INTEGER NOT NULL
   );
   `,
+  /* 2: Cloudex — tenants, owner app, simplified statuses */ migration2,
 ];

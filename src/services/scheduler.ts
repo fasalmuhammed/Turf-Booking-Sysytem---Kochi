@@ -1,24 +1,37 @@
-import { run } from '../db/index.js';
-import { sendHoldExpired, sendReminder } from '../bot/notify.js';
-import { completeFinished, dueReminders, expireHolds, markReminderSent } from './bookings.js';
+import { purgeExpiredSessions } from '../auth/owners.js';
+import { sendReminder } from '../bot/messages.js';
+import { runWithTenant } from '../tenant.js';
+import { retryFailedSends } from '../whatsapp/client.js';
+import { dailyBackup } from './backup.js';
+import { claimReminder, completeFinished, dueReminders, expireLapsedHolds } from './bookings.js';
+import * as effects from './effects.js';
+import { listTenants } from './tenants.js';
 
 let timer: NodeJS.Timeout | null = null;
 let running = false;
 
-/** One pass of all periodic jobs. Exported for tests. */
+/** One pass of every periodic job, for every business. Exported for tests. */
 export async function runJobs(nowMs = Date.now()) {
   if (running) return;
   running = true;
   try {
-    for (const b of expireHolds(nowMs)) {
-      await sendHoldExpired(b);
+    for (const t of listTenants()) {
+      await runWithTenant(t.id, async () => {
+        try {
+          for (const b of expireLapsedHolds(nowMs)) await effects.onHoldExpired(b);
+          completeFinished(nowMs);
+          for (const b of dueReminders(nowMs)) {
+            // claim first: a crash or a second instance can never send the same reminder twice
+            if (claimReminder(b.id, nowMs)) await sendReminder(b);
+          }
+          await retryFailedSends(nowMs);
+        } catch (err) {
+          console.error(`[scheduler] tenant ${t.id} failed`, err);
+        }
+      });
     }
-    completeFinished(nowMs);
-    for (const b of dueReminders(nowMs)) {
-      markReminderSent(b.id, nowMs); // mark first so a failure never causes duplicate reminders
-      await sendReminder(b);
-    }
-    run('DELETE FROM admin_sessions WHERE expires_at < ?', nowMs);
+    purgeExpiredSessions(nowMs);
+    dailyBackup(nowMs);
   } catch (err) {
     console.error('[scheduler] job failed', err);
   } finally {
@@ -26,7 +39,7 @@ export async function runJobs(nowMs = Date.now()) {
   }
 }
 
-export function startScheduler(intervalMs = 60_000) {
+export function startScheduler(intervalMs = 30_000) {
   if (timer) return;
   void runJobs();
   timer = setInterval(() => void runJobs(), intervalMs);

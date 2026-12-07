@@ -3,9 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { migrations } from './migrations.js';
 
-export type Params = SQLInputValue[] | [Record<string, SQLInputValue>];
-
 let db: DatabaseSync | null = null;
+let dbFile = '';
 const stmtCache = new Map<string, ReturnType<DatabaseSync['prepare']>>();
 let txDepth = 0;
 
@@ -13,10 +12,11 @@ export function openDatabase(file: string): DatabaseSync {
   if (db) return db;
   if (file !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   db = new DatabaseSync(file);
+  dbFile = file;
   db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
-  migrate(db);
+  migrate(db, file);
+  db.exec('PRAGMA foreign_keys = ON;');
   return db;
 }
 
@@ -63,8 +63,8 @@ export function run(sql: string, ...params: unknown[]) {
 
 /**
  * Runs fn inside a write transaction (BEGIN IMMEDIATE takes the write lock
- * up-front so availability checks + inserts are atomic). Nested calls join
- * the outer transaction.
+ * up-front so availability checks + inserts are atomic, even across
+ * processes). Nested calls join the outer transaction.
  */
 export function tx<T>(fn: () => T): T {
   const d = getDb();
@@ -83,13 +83,40 @@ export function tx<T>(fn: () => T): T {
   }
 }
 
-function migrate(d: DatabaseSync) {
+/** Writes a consistent snapshot of the database to `target` (safe while the app is running). */
+export function backupTo(target: string) {
+  if (dbFile === ':memory:') return;
+  fs.mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
+  if (fs.existsSync(target)) fs.rmSync(target);
+  getDb().exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+}
+
+export const databaseFile = () => dbFile;
+
+export function migrate(d: DatabaseSync, file: string) {
   const row = d.prepare('PRAGMA user_version').get() as { user_version: number };
   let version = row.user_version;
+  if (version >= migrations.length) return;
+
+  // Snapshot an existing database before changing its schema.
+  if (version > 0 && file !== ':memory:') {
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const target = path.join(path.dirname(path.resolve(file)), 'backups', `pre-migration-v${version}-${stamp}.db`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    d.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+    console.log(`💾 Backed up database to ${target} before migrating (v${version} → v${migrations.length})`);
+  }
+
+  // Table rebuilds need foreign keys off; the pragma is ignored inside a transaction.
+  d.exec('PRAGMA foreign_keys = OFF;');
   for (let i = version; i < migrations.length; i++) {
     d.exec('BEGIN');
     try {
-      d.exec(migrations[i]!);
+      const m = migrations[i]!;
+      if (typeof m === 'string') d.exec(m);
+      else m(d);
+      const broken = d.prepare('PRAGMA foreign_key_check').all();
+      if (broken.length) throw new Error(`foreign key check failed: ${JSON.stringify(broken.slice(0, 3))}`);
       d.exec(`PRAGMA user_version = ${i + 1}`);
       d.exec('COMMIT');
       version = i + 1;

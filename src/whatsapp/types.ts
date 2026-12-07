@@ -11,6 +11,7 @@ export type OutboundMessage =
       sections: { title: string; rows: { id: string; title: string; description?: string }[] }[];
     }
   | { kind: 'cta'; body: string; header?: string; footer?: string; displayText: string; url: string }
+  | { kind: 'image'; url: string; caption?: string }
   | { kind: 'template'; name: string; lang: string; params: string[]; fallbackText: string };
 
 export interface InboundMessage {
@@ -18,13 +19,16 @@ export interface InboundMessage {
   id: string;
   profileName: string;
   timestamp: number;
-  /** text = free text; reply = button/list selection; other = media/location/etc. */
-  kind: 'text' | 'reply' | 'other';
+  /** text = free text; reply = button/list selection; media = image/document; other = anything else */
+  kind: 'text' | 'reply' | 'media' | 'other';
   text: string;
   replyId: string;
   rawType: string;
-  /** media id for image/document messages (e.g. payment screenshots) */
+  /** WhatsApp media id for image/document messages (payment screenshots) */
   mediaId?: string;
+  mimeType?: string;
+  /** simulator uploads are stored directly; this is the stored file name */
+  mediaFile?: string;
 }
 
 /** WhatsApp Cloud API limits for interactive messages. */
@@ -41,6 +45,7 @@ export const LIMITS = {
   sectionTitle: 24,
   maxRows: 10,
   replyId: 256,
+  caption: 1024,
 };
 
 /** Plain-text rendering used for the conversation log and as a fallback. */
@@ -62,6 +67,8 @@ export function renderPlain(m: OutboundMessage): string {
         .join('\n');
     case 'cta':
       return [m.header, m.body, m.footer, `🔗 ${m.displayText}: ${m.url}`].filter(Boolean).join('\n');
+    case 'image':
+      return `[image] ${m.caption ?? ''}`.trim();
     case 'template':
       return m.fallbackText;
   }

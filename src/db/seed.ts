@@ -1,92 +1,75 @@
 import { get } from './index.js';
-import { addPriceRule, createLocation, createOffer, createTurf, saveFaq } from '../services/catalog.js';
-import { setSettings } from '../services/settings.js';
+import { createHold, createManualBooking, recordPayment, requestPayment, submitPayment } from '../services/bookings.js';
+import { blockSlots } from '../services/blocks.js';
+import { customerForManualBooking, upsertCustomer } from '../services/customers.js';
+import { getSetting, ops, setSettings } from '../services/settings.js';
+import { runWithTenant } from '../tenant.js';
+import { addDays, nowLocal, today } from '../utils/time.js';
 
-/** Loads a demo venue so the bot works out of the box. Only runs on an empty database. */
-export function seedDemoData(): boolean {
-  if (get('SELECT 1 FROM locations LIMIT 1')) return false;
+/**
+ * Development / demo data: a few realistic bookings for today and tomorrow.
+ * Only runs when the business has no bookings yet. Never used in production.
+ */
+export function seedDemoData(tenantId: number): boolean {
+  return runWithTenant(tenantId, () => {
+    if (get('SELECT 1 FROM bookings WHERE tenant_id = ? LIMIT 1', tenantId)) return false;
+    if (!getSetting('upi_id')) {
+      setSettings({
+        business_phone: '919876543210',
+        owner_name: 'Arun',
+        turf_location: 'Plot 12, Sports Road, Kochi',
+        maps_link: 'https://maps.google.com/?q=Kochi',
+        upi_id: 'playzone@okaxis',
+        upi_name: getSetting('turf_name'),
+        open_time: 360,
+        close_time: 1440,
+        base_price: 1200,
+        peak_enabled: true,
+        peak_start: 1080,
+        peak_end: 1320,
+        peak_price: 1400,
+        early_bird_enabled: true,
+        early_bird_start: 360,
+        early_bird_end: 540,
+        early_bird_price: 900,
+        advance_amount: 300,
+      });
+    }
+    const o = ops();
+    const t = today();
+    const nowMin = nowLocal().minute;
+    // next slot starts that are still in the future today
+    const future = (n: number) => {
+      const out: number[] = [];
+      for (let s = o.open; s + o.slot <= Math.min(o.close, 1440) && out.length < n; s += o.slot) if (s > nowMin + 30) out.push(s);
+      return out;
+    };
+    const people = [
+      ['919811110001', 'Arjun'],
+      ['919811110002', 'Rahul'],
+      ['919811110003', 'Fahad'],
+      ['919811110004', 'Sneha'],
+      ['919811110005', 'Vikram'],
+    ] as const;
 
-  const loc = createLocation({
-    name: 'PlayZone Arena',
-    address: '12, 5th Cross, Koramangala, Bengaluru 560034',
-    maps_url: 'https://maps.google.com/?q=Koramangala+Bengaluru',
-    contact_phone: '+91 90000 00000',
+    const todaySlots = future(4);
+    const manual = (phone: string, name: string, date: string, start: number, paid: number) => {
+      const c = customerForManualBooking(phone, name);
+      const b = createManualBooking({ customerId: c.id, date, start, slots: 1, name, phone, ownerId: 0 });
+      if (paid) recordPayment(b.id, { amount: paid, method: 'upi', actor: 'owner', actorId: 0 });
+    };
+    if (todaySlots[0] !== undefined) manual(people[0][0], people[0][1], t, todaySlots[0], 300);
+    if (todaySlots[1] !== undefined) manual(people[1][0], people[1][1], t, todaySlots[1], 0);
+    if (todaySlots[3] !== undefined) {
+      const c = upsertCustomer(people[2][0], people[2][1]);
+      const b = createHold({ customerId: c.id, date: t, start: todaySlots[3], slots: 1, name: people[2][1], phone: people[2][0] });
+      requestPayment(b.id);
+      submitPayment(b.id, { reference: '412345678901' });
+    }
+    const tm = addDays(t, 1);
+    manual(people[3][0], people[3][1], tm, 1080, 300);
+    manual(people[4][0], people[4][1], tm, 1200, 1400);
+    blockSlots(tm, [420, 480], 'Maintenance', 0);
+    return true;
   });
-
-  const football = createTurf({
-    location_id: loc,
-    name: 'Turf A · Football 7s',
-    sports: 'Football',
-    description: 'FIFA-grade artificial grass, floodlit, 7-a-side',
-    open_minute: 6 * 60,
-    close_minute: 24 * 60,
-    slot_minutes: 60,
-    base_price: 1200,
-    advance_percent: 30,
-    max_slots_per_booking: 3,
-    closed_days: '',
-    sort_order: 1,
-    active: true,
-  });
-  addPriceRule({ turf_id: football, label: 'Evening peak', days: '', start_minute: 18 * 60, end_minute: 23 * 60, price: 1600 });
-  addPriceRule({ turf_id: football, label: 'Weekend', days: '0,6', start_minute: 6 * 60, end_minute: 24 * 60, price: 1400 });
-
-  const cricket = createTurf({
-    location_id: loc,
-    name: 'Turf B · Box Cricket',
-    sports: 'Cricket',
-    description: 'Netted box cricket arena, 8-a-side, open till 1 AM',
-    open_minute: 6 * 60,
-    close_minute: 25 * 60, // 1:00 AM next morning
-    slot_minutes: 60,
-    base_price: 1000,
-    advance_percent: 25,
-    max_slots_per_booking: 3,
-    closed_days: '',
-    sort_order: 2,
-    active: true,
-  });
-  addPriceRule({ turf_id: cricket, label: 'Night', days: '', start_minute: 19 * 60, end_minute: 25 * 60, price: 1300 });
-
-  createOffer({
-    turf_id: null,
-    title: 'Early Bird 20%',
-    description: 'Play before 9 AM and save 20%',
-    discount_type: 'percent',
-    discount_value: 20,
-    valid_from: null,
-    valid_to: null,
-    days: '',
-    start_minute: 6 * 60,
-    end_minute: 9 * 60,
-    min_slots: 1,
-    active: true,
-  });
-  createOffer({
-    turf_id: null,
-    title: '2-hour combo',
-    description: '₹200 off when you book 2+ hours on weekdays',
-    discount_type: 'flat',
-    discount_value: 200,
-    valid_from: null,
-    valid_to: null,
-    days: '1,2,3,4,5',
-    start_minute: null,
-    end_minute: null,
-    min_slots: 2,
-    active: true,
-  });
-
-  const faqs: [string, string][] = [
-    ['Is parking available?', 'Yes — free parking for cars and bikes is available inside the venue.'],
-    ['Do you provide equipment?', 'Footballs, cricket bats, balls and bibs are provided free of charge. Please bring your own shoes.'],
-    ['What shoes are allowed?', 'Turf shoes, rubber studs or regular sports shoes. Metal studs are not allowed.'],
-    ['How many players per side?', 'Turf A is for 7-a-side football (up to 16 players). Turf B box cricket fits 8 players per side.'],
-    ['What if it rains?', 'If heavy rain makes play impossible, we will reschedule your booking for free or refund it in full.'],
-    ['Changing rooms & washrooms?', 'Yes, separate changing rooms and washrooms with drinking water are available.'],
-  ];
-  faqs.forEach(([q, a], i) => saveFaq({ question: q, answer: a, sort_order: i + 1, active: true }));
-
-  setSettings({ upi_vpa: 'yourbusiness@upi', upi_payee_name: 'PlayZone Turfs', support_phone: '+91 90000 00000' });
-  return true;
 }
