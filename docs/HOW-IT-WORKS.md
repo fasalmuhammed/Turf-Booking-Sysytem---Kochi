@@ -168,6 +168,15 @@ Two settings make this work. Both live in `owner-app/app.config.js`, never in th
 - **Plain `http://` allowed (test builds only).** Android blocks plain HTTP in installed apps by default. Test builds allow it so the phone can reach the computer over Wi-Fi. Production builds (`EAS_BUILD_PROFILE=production`) keep it blocked and need an `https://` server.
 - **`CMAKE_OBJECT_PATH_MAX=250` (Windows only).** This makes CMake shorten long object-file names. Without it, the build fails with *Filename longer than 260 characters*.
 
+### Moving the backend to another computer
+
+The app only talks to a backend; it holds no bookings itself. To use a different computer:
+1. Set up and start the backend there (section 6).
+2. In the app, sign out, tap **Change** on the sign-in screen and enter `<that-computer's-IP>:3000`. No reinstall is needed.
+3. To keep the existing bookings, copy `backend/data/turf.sqlite` and `backend/data/media/` to the new computer by hand, never through git. Without them, the backend starts a new empty business using the `OWNER_*` login in its `.env`.
+
+A new APK is needed only when the app's own code changes. A local build with the steps above uses the Expo template's standard development key, so it should install over the current app. An EAS-built APK uses a different key, so uninstall the old app first; no data is lost because it all lives on the backend.
+
 ## 8. Data and safety
 
 - **Database:** `backend/data/turf.sqlite` holds the real data; the demo uses `demo.sqlite`. Schema changes are added as new migrations, and the database is **backed up automatically before every migration** into `backend/data/backups/`. `npm --prefix backend run backup` makes a backup by hand.
@@ -182,7 +191,7 @@ Two settings make this work. Both live in `owner-app/app.config.js`, never in th
 | Backend: auth, bot flow, bookings, holds, concurrency, payments, sockets, webhook, settings | 62 automated tests (`npm test`) |
 | Full 11-step booking flow, including live events to the app | `npm run e2e` against a running backend |
 | Owner app on a real Android phone, connected to the live backend with real data on screen | Expo Go, 8 Dec 2026 |
-| APK builds and is correctly configured | Local Windows build: checked name, package, CPU, signature, built-in server address. Installing it on a phone is not confirmed yet |
+| Standalone APK installs and works on a real Android phone | Local Windows build installed on the owner's phone, signed in and showing live data, 8 Dec 2026. Name, package, CPU, signature and built-in server address were also checked |
 
 | Not tested yet | Why |
 |---|---|

@@ -76,11 +76,11 @@ docs/                whatsapp-cloud-api.md, deployment.md, testing.md, api.md, t
 | WhatsApp Cloud API webhook (`GET`/`POST /webhook/whatsapp`) | Done, tested with Meta-format payloads: verify token, HMAC signature check, duplicate message ids ignored. **Not yet tested against real Meta.** |
 | Simulator mode | Done, tested. Needs no credentials, has a "Simulate payment" button, and demo payments are flagged `simulated` and labelled in the app. |
 | Expo push | Code done: token registration and sending via Expo's push service. **Not tested on a device.** |
-| Owner app (all screens listed above) | Done. Typecheck clean, `expo-doctor` 20/20, Android and web bundles export. The web build was driven in a headless browser against a live backend, and live updates worked without a reload. Ran on a physical Android phone in Expo Go against a live backend, 8 Dec 2026. The standalone APK is built but not yet confirmed installed on a phone. |
+| Owner app (all screens listed above) | Done. Typecheck clean, `expo-doctor` 20/20, Android and web bundles export. The web build was driven in a headless browser against a live backend, and live updates worked without a reload. Ran on a physical Android phone in Expo Go against a live backend, 8 Dec 2026. The standalone APK was installed on the owner's phone and works, 8 Dec 2026. |
 | 11-step demo scenario | Passes in simulator mode (`npm run e2e`) |
 | Demo data | Separate `backend/data/demo.sqlite`, created by `npm run demo:reset` (login `demo` / `Demo12345`, demo only) |
 | Docs, `.env.example` files, PM2 config, `eas.json` | Done |
-| Standalone Android app (APK) | Built locally on Windows: "ClaudeX Turf", `com.claudex.owner`, arm64, test-signed. Server address can be changed on the sign-in screen. How to build: [HOW-IT-WORKS.md](HOW-IT-WORKS.md) section 7 |
+| Standalone Android app (APK) | Built locally on Windows, installed and working on a real phone: "ClaudeX Turf", `com.claudex.owner`, arm64, test-signed. Server address can be changed on the sign-in screen. How to build: [HOW-IT-WORKS.md](HOW-IT-WORKS.md) section 7 |
 
 Removed on purpose: the old web owner app (PWA) and Web Push. They are still in git history at commit `627a1a0`.
 
@@ -107,7 +107,7 @@ Notes:
 
 ### A. Must do next (needs real hardware or credentials)
 
-1. **Finish testing on the phone.** The app already runs on a real phone in Expo Go with live data. Install the APK and confirm it works the same.
+1. **Finish testing on the phone.** The app already runs on a real phone, in Expo Go and as the installed APK, with live data.
    - Go through every tab, then do the manual checklist in `docs/testing.md`.
    - Fix anything that looks or behaves wrong on a real device: keyboard covering inputs, safe areas, bottom sheets, Android back button.
 2. **Connect the real WhatsApp Cloud API** with Meta's free test number, following `docs/whatsapp-cloud-api.md`.
