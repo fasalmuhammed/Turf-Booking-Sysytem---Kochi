@@ -4,6 +4,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Chips } from '@/components/Chips';
 import { Field } from '@/components/Field';
+import { groundLabel } from '@/components/GroundPicker';
 import { Card, LiveDot, Screen, Section } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState, Skeleton } from '@/components/States';
@@ -14,15 +15,24 @@ import { useApi } from '@/hooks/useApi';
 import { checkHealth, post, put } from '@/services/api';
 import { getApiUrl } from '@/services/config';
 import { registerForPush, unregisterPush, type PushStatus } from '@/services/notifications';
-import type { Settings, SettingsResponse } from '@/types/api';
+import type { Ground, Settings, SettingsResponse } from '@/types/api';
 import { formatMinute, phoneDisplay, rupees } from '@/utils/format';
 
-type Editing = 'business' | 'payment' | 'hours' | 'password' | null;
+type Editing = 'business' | 'payment' | 'hours' | 'password' | { ground: Ground } | null;
+
+/** "₹1,500/hr · peak ₹1,800 · weekends ₹2,000" */
+const priceLine = (g: Ground) =>
+  [`${rupees(g.basePrice)}/hr`, g.peakPrice ? `peak ${rupees(g.peakPrice)}` : '', g.weekendPrice ? `weekends ${rupees(g.weekendPrice)}` : ''].filter(Boolean).join(' · ');
+
+const advanceText = (s: Settings) => (s.advance_type === 'percent' ? `${s.advance_percent}% of the total` : rupees(Number(s.advance_amount)));
 
 export default function SettingsScreen() {
   const toast = useToast();
   const { profile, signOut, refreshProfile } = useAuth();
   const { data, error, refreshing, refresh, setData } = useApi<SettingsResponse>('/settings', ['settings:updated']);
+  const groundsApi = useApi<{ grounds: Ground[] }>('/grounds', ['settings:updated']);
+  const grounds = groundsApi.data?.grounds ?? [];
+  const anyPeak = grounds.some((g) => g.peakPrice);
   const [editing, setEditing] = useState<Editing>(null);
   const [push, setPush] = useState<PushStatus | null>(null);
   const [health, setHealth] = useState<string | null>(null);
@@ -65,16 +75,39 @@ export default function SettingsScreen() {
           <Section title="Payments" action={<EditLink onPress={() => setEditing('payment')} />}>
             <Card>
               <Row label="UPI ID" value={s.upi_id || 'Not set. Customers cannot pay online until you add it.'} warn={!s.upi_id} />
-              <Row label="Advance to confirm a booking" value={rupees(Number(s.advance_amount))} />
+              <Row label="Advance to confirm a booking" value={advanceText(s)} />
               <Row label="Slot held while customer pays" value={`${s.hold_minutes} minutes`} last />
             </Card>
           </Section>
 
-          <Section title="Hours and price" action={<EditLink onPress={() => setEditing('hours')} />}>
+          <Section title="Hours" action={<EditLink onPress={() => setEditing('hours')} />}>
             <Card>
               <Row label="Open" value={`${formatMinute(Number(s.open_time))} – ${formatMinute(Number(s.close_time))}`} />
-              <Row label="Slot length" value={`${s.slot_minutes} minutes`} />
-              <Row label="Price per hour" value={rupees(Number(s.base_price))} last />
+              <Row label="Slot length" value={`${s.slot_minutes} minutes`} last={!anyPeak} />
+              {anyPeak ? <Row label="Peak hours" value={`${formatMinute(Number(s.peak_start))} – ${formatMinute(Number(s.peak_end))}`} last /> : null}
+            </Card>
+          </Section>
+
+          <Section title={grounds.length > 1 ? 'Grounds and prices' : 'Price'}>
+            <Card>
+              {grounds.map((g, i) => (
+                <Pressable
+                  key={g.id}
+                  onPress={() => setEditing({ ground: g })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${g.name}`}
+                  className={`min-h-[60px] flex-row items-center gap-3 px-4 py-3 active:bg-grey-soft ${i < grounds.length - 1 ? 'border-b border-line' : ''}`}
+                >
+                  <View className="flex-1">
+                    <Text className="text-xs text-ink-3">{grounds.length > 1 ? `${groundLabel(g)} · ${g.sports.join(', ')}` : g.sports.join(', ')}</Text>
+                    <Text numberOfLines={1} className="mt-0.5 text-[15px] text-ink">
+                      {grounds.length > 1 ? g.name : 'Price per hour'}
+                    </Text>
+                    <Text className="mt-0.5 text-sm font-semibold text-ink">{priceLine(g)}</Text>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={colors.ink3} />
+                </Pressable>
+              ))}
             </Card>
           </Section>
 
@@ -157,7 +190,19 @@ export default function SettingsScreen() {
 
           {editing === 'business' ? <BusinessSheet s={s} onClose={() => setEditing(null)} save={save} /> : null}
           {editing === 'payment' ? <PaymentSheet s={s} onClose={() => setEditing(null)} save={save} /> : null}
-          {editing === 'hours' ? <HoursSheet s={s} onClose={() => setEditing(null)} save={save} /> : null}
+          {editing === 'hours' ? <HoursSheet s={s} showPeak={anyPeak} onClose={() => setEditing(null)} save={save} /> : null}
+          {editing && typeof editing === 'object' ? (
+            <GroundSheet
+              g={editing.ground}
+              several={grounds.length > 1}
+              onClose={() => setEditing(null)}
+              onSaved={(list) => {
+                groundsApi.setData({ grounds: list });
+                toast('Prices saved');
+                void refreshProfile();
+              }}
+            />
+          ) : null}
           {editing === 'password' ? <PasswordSheet onClose={() => setEditing(null)} /> : null}
         </>
       ) : null}
@@ -234,17 +279,47 @@ function BusinessSheet({ s, onClose, save }: { s: Settings; onClose: () => void;
 }
 
 function PaymentSheet({ s, onClose, save }: { s: Settings; onClose: () => void; save: SaveFn }) {
-  const [v, setV] = useState({ upi_id: s.upi_id, upi_name: s.upi_name, advance_amount: s.advance_amount, hold_minutes: s.hold_minutes });
+  const [v, setV] = useState({
+    upi_id: s.upi_id,
+    upi_name: s.upi_name,
+    advance_type: s.advance_type === 'percent' ? 'percent' : 'fixed',
+    advance_amount: s.advance_amount,
+    advance_percent: s.advance_percent,
+    hold_minutes: s.hold_minutes,
+  });
   const set = (k: keyof typeof v) => (t: string) => setV((x) => ({ ...x, [k]: t }));
+  const percent = v.advance_type === 'percent';
   return (
     <EditSheet
       title="Payment settings"
       onClose={onClose}
-      onSave={() => save({ ...v, advance_amount: Number(v.advance_amount), hold_minutes: Number(v.hold_minutes) }, 'Payment settings saved')}
+      onSave={() =>
+        save(
+          { ...v, advance_amount: Number(v.advance_amount), advance_percent: Number(v.advance_percent), hold_minutes: Number(v.hold_minutes) },
+          'Payment settings saved',
+        )
+      }
     >
       <Field label="UPI ID" value={v.upi_id} onChangeText={set('upi_id')} autoCapitalize="none" autoCorrect={false} placeholder="yourname@okaxis" hint="Customers pay this UPI ID. You confirm each payment in the app." />
       <Field label="Account holder name" value={v.upi_name} onChangeText={set('upi_name')} maxLength={60} />
-      <Field label="Advance amount" prefix="₹" value={v.advance_amount} onChangeText={set('advance_amount')} keyboardType="number-pad" maxLength={6} hint="Paid on WhatsApp to confirm. The rest is collected at the turf." />
+      <View className="gap-1.5">
+        <Text className="text-sm font-semibold text-ink">Advance to confirm a booking</Text>
+        <View className="-mx-4">
+          <Chips
+            options={[
+              { value: 'percent', label: 'Percentage' },
+              { value: 'fixed', label: 'Fixed amount' },
+            ]}
+            value={v.advance_type}
+            onChange={set('advance_type')}
+          />
+        </View>
+      </View>
+      {percent ? (
+        <Field label="Advance percentage" value={v.advance_percent} onChangeText={set('advance_percent')} keyboardType="number-pad" maxLength={3} hint="Of the booking total, paid on WhatsApp to confirm. The rest is collected at the turf." />
+      ) : (
+        <Field label="Advance amount" prefix="₹" value={v.advance_amount} onChangeText={set('advance_amount')} keyboardType="number-pad" maxLength={6} hint="Paid on WhatsApp to confirm. The rest is collected at the turf." />
+      )}
       <Field label="Hold time (minutes)" value={v.hold_minutes} onChangeText={set('hold_minutes')} keyboardType="number-pad" maxLength={2} hint="How long a slot is kept for a customer who is paying (2–60)." />
     </EditSheet>
   );
@@ -270,13 +345,18 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
-function HoursSheet({ s, onClose, save }: { s: Settings; onClose: () => void; save: SaveFn }) {
+function HoursSheet({ s, showPeak, onClose, save }: { s: Settings; showPeak: boolean; onClose: () => void; save: SaveFn }) {
   const [open, setOpen] = useState(Number(s.open_time) % 1440);
   const [close, setClose] = useState(Number(s.close_time) % 1440);
   const [slot, setSlot] = useState(s.slot_minutes);
-  const [price, setPrice] = useState(s.base_price);
+  const [peakStart, setPeakStart] = useState(Number(s.peak_start) % 1440);
+  const [peakEnd, setPeakEnd] = useState(Number(s.peak_end) % 1440);
   return (
-    <EditSheet title="Hours and price" onClose={onClose} onSave={() => save({ open_time: open, close_time: close, slot_minutes: Number(slot), base_price: Number(price) }, 'Hours and price saved')}>
+    <EditSheet
+      title="Hours"
+      onClose={onClose}
+      onSave={() => save({ open_time: open, close_time: close, slot_minutes: Number(slot), ...(showPeak ? { peak_start: peakStart, peak_end: peakEnd } : {}) }, 'Hours saved')}
+    >
       <View className="flex-row gap-3">
         <View className="flex-1">
           <Stepper label="Opens" value={open} onChange={setOpen} />
@@ -296,7 +376,55 @@ function HoursSheet({ s, onClose, save }: { s: Settings; onClose: () => void; sa
           />
         </View>
       </View>
-      <Field label="Price per hour" prefix="₹" value={price} onChangeText={setPrice} keyboardType="number-pad" maxLength={6} />
+      {showPeak ? (
+        <View className="flex-row gap-3">
+          <View className="flex-1">
+            <Stepper label="Peak from" value={peakStart} onChange={setPeakStart} />
+          </View>
+          <View className="flex-1">
+            <Stepper label="Peak until" value={peakEnd} onChange={setPeakEnd} />
+          </View>
+        </View>
+      ) : null}
+    </EditSheet>
+  );
+}
+
+/** Edits one ground: its prices (and name and sports). Empty peak/weekend price = no extra price. */
+function GroundSheet({ g, several, onClose, onSaved }: { g: Ground; several: boolean; onClose: () => void; onSaved: (grounds: Ground[]) => void }) {
+  const [name, setName] = useState(g.name);
+  const [shortName, setShortName] = useState(g.shortName);
+  const [sports, setSports] = useState(g.sports.join(', '));
+  const [base, setBase] = useState(String(g.basePrice));
+  const [peak, setPeak] = useState(g.peakPrice ? String(g.peakPrice) : '');
+  const [weekend, setWeekend] = useState(g.weekendPrice ? String(g.weekendPrice) : '');
+  const money = (t: string) => (t.trim() ? Number(t.replace(/\D/g, '')) : 0);
+  return (
+    <EditSheet
+      title={several ? `Edit ${groundLabel(g)} ground` : 'Price'}
+      onClose={onClose}
+      onSave={async () => {
+        const r = await put<{ grounds: Ground[] }>(`/grounds/${g.id}`, {
+          name,
+          shortName,
+          sports: sports.split(',').map((x) => x.trim()).filter(Boolean),
+          basePrice: money(base),
+          peakPrice: money(peak),
+          weekendPrice: money(weekend),
+        });
+        onSaved(r.grounds);
+      }}
+    >
+      {several ? (
+        <>
+          <Field label="Ground name" value={name} onChangeText={setName} maxLength={80} hint="Shown to customers on WhatsApp." />
+          <Field label="Short name" value={shortName} onChangeText={setShortName} maxLength={12} placeholder="7s" hint="Used on buttons, e.g. “7s Football”." />
+        </>
+      ) : null}
+      <Field label="Sports" value={sports} onChangeText={setSports} maxLength={120} hint="Separate with commas. Customers pick one when booking." />
+      <Field label="Price per hour" prefix="₹" value={base} onChangeText={setBase} keyboardType="number-pad" maxLength={6} />
+      <Field label="Peak-hour price (optional)" prefix="₹" value={peak} onChangeText={setPeak} keyboardType="number-pad" maxLength={6} hint="Leave empty for no peak price. Set the peak hours under Hours." />
+      <Field label="Weekend price (optional)" prefix="₹" value={weekend} onChangeText={setWeekend} keyboardType="number-pad" maxLength={6} hint="Applies all day on Saturday and Sunday. Leave empty for none." />
     </EditSheet>
   );
 }

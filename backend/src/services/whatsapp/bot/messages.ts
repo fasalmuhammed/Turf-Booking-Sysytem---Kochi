@@ -1,6 +1,7 @@
 import { config, razorpayEnabled } from '../../../config/index.js';
 import { amountDue, balanceDue, type BookingView } from '../../booking/bookings.js';
 import { createRazorpayLink, paymentPageUrl, upiLink } from '../../payment/payments.js';
+import { hasSeveralGrounds } from '../../grounds.js';
 import { getSetting, turfName } from '../../settings.js';
 import { getTenant } from '../../tenants.js';
 import { displayPhone, rupees } from '../../../utils/misc.js';
@@ -13,6 +14,12 @@ import { inServiceWindow } from './session.js';
 /** "Today" / "Tomorrow" / "Mon, 15 Dec" for when a booking takes place. */
 export const bookingDay = (b: Pick<BookingView, 'date' | 'start_minute'>, nowMs = Date.now()) => dayLabel(calendarDay(b.date, b.start_minute), nowMs);
 export const bookingTime = (b: Pick<BookingView, 'start_minute' | 'end_minute'>) => formatRange(b.start_minute, b.end_minute);
+
+/** "PLAYMAKERS 7s … · Football" when the business has several grounds or the customer picked a sport, else ''. */
+export function groundText(b: Pick<BookingView, 'turf_name' | 'sport'>): string {
+  const ground = hasSeveralGrounds() ? b.turf_name : '';
+  return [ground, b.sport].filter(Boolean).join(' · ');
+}
 
 export const STATUS_TEXT: Record<string, string> = {
   held: 'On hold',
@@ -37,6 +44,7 @@ export function summaryText(b: BookingView, nowMs = Date.now()): string {
   const lines = [
     '📋 *Booking Summary*',
     '',
+    ...(groundText(b) ? [`Ground: ${groundText(b)}`] : []),
     `Date: ${bookingDay(b, nowMs)}`,
     `Time: ${bookingTime(b)}`,
     `Total Amount: ${rupees(b.total_amount)}${b.discount_amount > 0 ? ` (${b.price_note} price, you save ${rupees(b.discount_amount)})` : ''}`,
@@ -53,6 +61,7 @@ export function summaryText(b: BookingView, nowMs = Date.now()): string {
 export function detailsText(b: BookingView, nowMs = Date.now()): string {
   const lines = [
     `🆔 Booking ID: *${b.code}*`,
+    ...(groundText(b) ? [`🏟️ Ground: ${groundText(b)}`] : []),
     `📅 Date: ${bookingDay(b, nowMs)}`,
     `⏰ Time: ${bookingTime(b)}`,
     `📌 Status: ${STATUS_TEXT[b.status] ?? b.status}`,
@@ -127,7 +136,9 @@ async function sendTimely(phone: string, m: OutboundMessage, template?: { name: 
 }
 
 export function confirmationText(b: BookingView, nowMs = Date.now()): string {
-  const lines = ['✅ *Booking Confirmed!*', '', `Booking ID: *${b.code}*`, '', `📅 Date: ${bookingDay(b, nowMs)}`, `⏰ Time: ${bookingTime(b)}`];
+  const lines = ['✅ *Booking Confirmed!*', '', `Booking ID: *${b.code}*`, ''];
+  if (groundText(b)) lines.push(`🏟️ Ground: ${groundText(b)}`);
+  lines.push(`📅 Date: ${bookingDay(b, nowMs)}`, `⏰ Time: ${bookingTime(b)}`);
   if (b.amount_paid > 0) lines.push(`💰 Advance Paid: ${rupees(b.amount_paid)}`);
   lines.push(`💳 Remaining Balance: ${rupees(balanceDue(b))}`);
   const loc = getSetting('turf_location');
@@ -187,6 +198,8 @@ export async function sendReminder(b: BookingView) {
   const loc = [getSetting('turf_location'), getSetting('maps_link')].filter(Boolean).join('\n');
   const text =
     `⏰ *Reminder:* Hi ${name}, your game at ${turfName()} is coming up!\n\n` +
+    (groundText(b) ? `🏟️ ${groundText(b)}
+` : '') +
     `📅 ${bookingDay(b)}\n⏰ ${bookingTime(b)}\n🆔 ${b.code}` +
     (balance > 0 ? `\n💳 Balance to pay at the venue: ${rupees(balance)}` : '') +
     (loc ? `\n\n📍 ${loc}` : '');

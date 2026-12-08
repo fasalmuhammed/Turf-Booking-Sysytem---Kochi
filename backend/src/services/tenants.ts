@@ -3,7 +3,7 @@ import { config } from '../config/index.js';
 import { all, get, run, tx } from '../database/index.js';
 import { prefixFor, slugify } from '../database/migration-002-cloudex.js';
 import { runWithTenant, tid } from '../tenant.js';
-import type { Tenant, Turf } from '../types.js';
+import type { Tenant } from '../types.js';
 import { setSettings, type SettingKey } from './settings.js';
 
 export const getTenant = (id = tid()) => get<Tenant>('SELECT * FROM tenants WHERE id = ?', id);
@@ -21,13 +21,6 @@ export function tenantForPhoneNumberId(phoneNumberId: string | undefined): Tenan
     return tenants[0];
   }
   return undefined;
-}
-
-/** The single bookable ground of the current tenant. */
-export function activeTurf(): Turf {
-  const t = get<Turf>('SELECT * FROM turfs WHERE tenant_id = ? AND active = 1 ORDER BY id LIMIT 1', tid());
-  if (!t) throw new Error(`Tenant ${tid()} has no active turf`);
-  return t;
 }
 
 /** Next human-friendly booking ID, e.g. PZ1024 (unique per tenant). Call inside a transaction. */

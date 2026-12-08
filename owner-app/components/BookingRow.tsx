@@ -28,7 +28,14 @@ export function BookingRow({ b, showDate = true, last = false }: { b: Booking; s
           </Text>
           <Text className="text-xs text-ink-3">{b.code}</Text>
         </View>
-        <BookingPill status={b.status} />
+        <View className="flex-row items-center gap-2">
+          <BookingPill status={b.status} />
+          {b.ground && b.ground !== b.groundName ? (
+            <Text numberOfLines={1} className="shrink text-xs text-ink-2">
+              {[b.ground, b.sport].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
+        </View>
       </View>
       <View className="items-end">
         <Text className="text-sm font-semibold text-ink" style={{ fontVariant: ['tabular-nums'] }}>

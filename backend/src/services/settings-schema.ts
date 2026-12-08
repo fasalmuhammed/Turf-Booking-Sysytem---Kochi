@@ -7,6 +7,7 @@ type Rule =
   | { t: 'int'; min: number; max: number; label: string; step?: number; oneOf?: number[] }
   | { t: 'time'; label: string }
   | { t: 'bool' }
+  | { t: 'choice'; label: string; options: string[] }
   | { t: 'phone'; label: string }
   | { t: 'url'; label: string }
   | { t: 'upi'; label: string };
@@ -30,7 +31,11 @@ const RULES: Partial<Record<SettingKey, Rule>> = {
   early_bird_start: { t: 'time', label: 'Early-bird start' },
   early_bird_end: { t: 'time', label: 'Early-bird end' },
   early_bird_price: { t: 'int', min: 0, max: 100000, label: 'Early-bird price' },
+  weekend_enabled: { t: 'bool' },
+  weekend_price: { t: 'int', min: 0, max: 100000, label: 'Weekend price' },
+  advance_type: { t: 'choice', label: 'Advance type', options: ['fixed', 'percent'] },
   advance_amount: { t: 'int', min: 0, max: 100000, label: 'Advance amount' },
+  advance_percent: { t: 'int', min: 0, max: 100, label: 'Advance percentage' },
   hold_minutes: { t: 'int', min: 2, max: 60, label: 'Hold duration' },
   booking_window_days: { t: 'int', min: 1, max: 60, label: 'Booking window' },
   max_slots_per_booking: { t: 'int', min: 1, max: 6, label: 'Max slots per booking' },
@@ -79,6 +84,12 @@ export function validateSettings(input: Record<string, unknown>, current: Record
       case 'bool':
         out[k] = raw === true || raw === 'true' ? 'true' : 'false';
         break;
+      case 'choice': {
+        const s = String(raw ?? '');
+        if (!rule.options.includes(s)) throw new InputError(`${rule.label} must be one of ${rule.options.join(', ')}.`);
+        out[k] = s;
+        break;
+      }
       case 'phone': {
         const s = String(raw ?? '').trim();
         if (!s) out[k] = '';

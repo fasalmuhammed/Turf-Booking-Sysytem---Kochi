@@ -4,7 +4,7 @@ import type { BookingStatus } from '../../types.js';
 import { addDays, diffDays, today, toEpoch } from '../../utils/time.js';
 import { slotPrice } from './pricing.js';
 import { ops, type OpsConfig } from '../settings.js';
-import { activeTurf } from '../tenants.js';
+import { groundOrDefault } from '../grounds.js';
 
 interface Busy {
   start: number;
@@ -85,14 +85,14 @@ export function slotStarts(o: OpsConfig): number[] {
   return starts;
 }
 
-/** Every slot of an operating date with its live state (owner view). */
-export function daySlots(date: string, nowMs = Date.now()): Slot[] {
-  const o = ops();
-  const turf = activeTurf();
+/** Every slot of an operating date on a ground (default: the first) with its live state (owner view). */
+export function daySlots(date: string, nowMs = Date.now(), turfId?: number): Slot[] {
+  const turf = groundOrDefault(turfId);
+  const o = ops(turf.id);
   const busy = busyIntervals(turf.id, date, nowMs);
   return slotStarts(o).map((s) => {
     const e = s + o.slot;
-    const slot: Slot = { date, start: s, end: e, price: slotPrice(o, s), state: 'available' };
+    const slot: Slot = { date, start: s, end: e, price: slotPrice(o, s, date), state: 'available' };
     const hit = busy.find((b) => b.kind === 'booking' && overlaps(s, e, b.start, b.end)) ?? busy.find((b) => overlaps(s, e, b.start, b.end));
     if (hit?.kind === 'booking') {
       slot.bookingId = hit.id;
@@ -111,10 +111,10 @@ export function daySlots(date: string, nowMs = Date.now()): Slot[] {
 }
 
 /** Slots a customer can book right now on an operating date (free, in the future, past the lead time). */
-export function bookableSlots(date: string, nowMs = Date.now()): Slot[] {
+export function bookableSlots(date: string, nowMs = Date.now(), turfId?: number): Slot[] {
   const o = ops();
   const minStart = nowMs + o.leadMinutes * 60_000;
-  return daySlots(date, nowMs).filter((s) => s.state === 'available' && toEpoch(date, s.start) >= minStart);
+  return daySlots(date, nowMs, turfId).filter((s) => s.state === 'available' && toEpoch(date, s.start) >= minStart);
 }
 
 /**
@@ -122,20 +122,20 @@ export function bookableSlots(date: string, nowMs = Date.now()): Slot[] {
  * after-midnight slots of the previous operating date (e.g. 12–1 AM) that
  * fall on this calendar day and are still bookable.
  */
-export function slotsForCalendarDay(day: string, nowMs = Date.now()): Slot[] {
-  const prev = bookableSlots(addDays(day, -1), nowMs).filter((s) => s.start >= 1440);
-  const own = bookableSlots(day, nowMs).filter((s) => s.start < 1440);
+export function slotsForCalendarDay(day: string, nowMs = Date.now(), turfId?: number): Slot[] {
+  const prev = bookableSlots(addDays(day, -1), nowMs, turfId).filter((s) => s.start >= 1440);
+  const own = bookableSlots(day, nowMs, turfId).filter((s) => s.start < 1440);
   return [...prev, ...own];
 }
 
 export type RangeCheck = { ok: true } | { ok: false; reason: string };
 
-/** True if [start, end) on date is inside hours, on the slot grid and free. */
+/** True if [start, end) on date is inside hours, on the slot grid and free on the ground (default: the first). */
 export function isRangeBookable(
   date: string,
   start: number,
   end: number,
-  opts: { nowMs?: number; excludeBookingId?: number; ignoreLeadTime?: boolean; allowPast?: boolean } = {},
+  opts: { nowMs?: number; excludeBookingId?: number; ignoreLeadTime?: boolean; allowPast?: boolean; turfId?: number } = {},
 ): RangeCheck {
   const nowMs = opts.nowMs ?? Date.now();
   const o = ops();
@@ -147,18 +147,18 @@ export function isRangeBookable(
     const lead = opts.ignoreLeadTime ? 0 : o.leadMinutes * 60_000;
     if (toEpoch(date, start) < nowMs + lead) return { ok: false, reason: 'That slot has already started.' };
   }
-  const hit = busyIntervals(activeTurf().id, date, nowMs, opts.excludeBookingId).find((b) => overlaps(start, end, b.start, b.end));
+  const hit = busyIntervals(groundOrDefault(opts.turfId).id, date, nowMs, opts.excludeBookingId).find((b) => overlaps(start, end, b.start, b.end));
   if (hit) return { ok: false, reason: hit.kind === 'block' ? 'That slot is blocked by the turf.' : 'That slot has just been booked.' };
   return { ok: true };
 }
 
 /** How many consecutive free slots start at `start` (including it), up to `max`. */
-export function consecutiveFree(date: string, start: number, max: number, nowMs = Date.now(), excludeBookingId?: number): number {
+export function consecutiveFree(date: string, start: number, max: number, nowMs = Date.now(), excludeBookingId?: number, turfId?: number): number {
   const o = ops();
   let n = 0;
   for (let i = 0; i < max; i++) {
     const s = start + i * o.slot;
-    if (!isRangeBookable(date, s, s + o.slot, { nowMs, excludeBookingId, ignoreLeadTime: i > 0 }).ok) break;
+    if (!isRangeBookable(date, s, s + o.slot, { nowMs, excludeBookingId, ignoreLeadTime: i > 0, turfId }).ok) break;
     n++;
   }
   return n;

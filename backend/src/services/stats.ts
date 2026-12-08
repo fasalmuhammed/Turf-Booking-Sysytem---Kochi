@@ -4,9 +4,10 @@ import type { Payment } from '../types.js';
 import { addDays, nowLocal, today, toEpoch } from '../utils/time.js';
 import { daySlots } from './booking/availability.js';
 import { bookingEndMs, type BookingView } from './booking/bookings.js';
+import { listGrounds } from './grounds.js';
 
 const VIEW = `
-  SELECT b.*, t.name AS turf_name, t.sports, c.phone AS customer_phone
+  SELECT b.*, t.name AS turf_name, t.short_name AS turf_short, t.sports, c.phone AS customer_phone
     FROM bookings b JOIN turfs t ON t.id = b.turf_id JOIN customers c ON c.id = b.customer_id`;
 
 /** Money actually received on a local day: verified payments minus refunds paid out. */
@@ -32,7 +33,7 @@ export function homeStats(nowMs = Date.now()) {
     tid(),
     t,
   )!.n;
-  const slots = daySlots(t, nowMs);
+  const slots = listGrounds().flatMap((g) => daySlots(t, nowMs, g.id));
   return {
     date: t,
     todayBookings: todays,
@@ -66,12 +67,15 @@ export interface PendingSubmission extends Payment {
   start_minute: number;
   end_minute: number;
   booking_status: string;
+  ground: string;
+  sport: string;
 }
 
 export const pendingSubmissions = () =>
   all<PendingSubmission>(
-    `SELECT p.*, b.code, b.contact_name, b.contact_phone, b.date, b.start_minute, b.end_minute, b.status AS booking_status
-       FROM payments p JOIN bookings b ON b.id = p.booking_id
+    `SELECT p.*, b.code, b.contact_name, b.contact_phone, b.date, b.start_minute, b.end_minute, b.status AS booking_status,
+            COALESCE(NULLIF(t.short_name, ''), t.name) AS ground, b.sport
+       FROM payments p JOIN bookings b ON b.id = p.booking_id JOIN turfs t ON t.id = b.turf_id
       WHERE p.tenant_id = ? AND p.status = 'pending' ORDER BY p.created_at`,
     tid(),
   );

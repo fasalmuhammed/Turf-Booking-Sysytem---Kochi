@@ -55,7 +55,7 @@ backend/src/
   database/          SQLite connection, migrations (now v3), demo seed
   sockets/           Socket.IO server
   server.ts          entry
-backend/tests/       62 tests
+backend/tests/       66 tests
 backend/scripts/     demo, demo-reset, create-owner, onboard, seed, backup
 owner-app/app/       (auth)/login, (tabs)/index|bookings|slots|payments|settings, booking/[id], booking/new, notifications
 owner-app/           components/ services/ (api, socket, storage, notifications, config) context/ hooks/ types/ utils/
@@ -80,6 +80,8 @@ docs/                whatsapp-cloud-api.md, deployment.md, testing.md, api.md, t
 | 11-step demo scenario | Passes in simulator mode (`npm run e2e`) |
 | Demo data | Separate `backend/data/demo.sqlite`, created by `npm run demo:reset` (login `demo` / `Demo12345`, demo only) |
 | Docs, `.env.example` files, PM2 config, `eas.json` | Done |
+| Several grounds per business | Done, tested. Each ground has its own slots and prices (hourly, peak, weekend); the bot asks "ground and sport" when there is more than one choice; the app has a ground switcher on Slots and New booking, ground labels on bookings, and a Grounds and prices section in Settings. Advance can be a fixed amount or a percentage. |
+| Client setup | `backend/clients/<client>.json` (git-ignored) + `npm run client:setup -- <client>` creates the client's own database; `npm run client -- <client>` runs it. First client: PLAYMAKERS, Kaloor (two grounds, 7s and 5s), set up from the owner's questionnaire; prices, UPI and policies they did not give are listed under `todo` in their profile. |
 | Standalone Android app (APK) | Built locally on Windows, installed and working on a real phone: "ClaudeX Turf", `com.claudex.owner`, arm64, test-signed. Server address can be changed on the sign-in screen. How to build: [HOW-IT-WORKS.md](HOW-IT-WORKS.md) section 7 |
 
 Removed on purpose: the old web owner app (PWA) and Web Push. They are still in git history at commit `627a1a0`.
@@ -91,7 +93,7 @@ git clone https://github.com/fasalmuhammed/Turf-Booking-Sysytem---Kochi.git
 cd Turf-Booking-Sysytem---Kochi
 npm run install:all
 cp backend/.env.example backend/.env      # set JWT_SECRET, OWNER_USERNAME, OWNER_PASSWORD
-npm test                                  # expect 62/62
+npm test                                  # expect 66/66
 npm run demo:reset && npm run demo        # backend in simulator mode on PORT (default 3000)
 # browser: http://localhost:3000/health and http://localhost:3000/simulator/
 npm run e2e                               # in a 2nd terminal: 11-step scenario
@@ -125,7 +127,7 @@ Notes:
 The backend already supports all of these; only app screens are missing.
 
 4. **Settings → Payments: UPI QR image.** Upload, preview and remove it, using `GET/POST/DELETE /api/settings/qr`. Add `expo-image-picker` (via `npx expo install`) and send a data URL.
-5. **Settings → Hours & price: peak and early-bird pricing.** The keys are `peak_enabled`, `peak_start`, `peak_end`, `peak_price`, `early_bird_*`.
+5. **Settings: early-bird pricing.** Peak and weekend prices are per ground (Settings → Grounds and prices, peak hours under Hours). Early-bird is still settings-only: `early_bird_enabled`, `early_bird_start`, `early_bird_end`, `early_bird_price`.
 6. **Settings → Policies.** The keys are `allow_customer_cancel`, `cancel_cutoff_hours`, `refund_on_cancel`, `allow_reschedule`, `reschedule_cutoff_hours`, `max_reschedules`, `booking_window_days`, `max_slots_per_booking`, `min_lead_minutes`, `reminder_hours_before`. Validation rules are in `backend/src/services/settings-schema.ts`.
 7. **Lint.** Add ESLint for the app (`npx expo lint`) and fix any warnings.
 8. **Optional.** Show payment screenshots in the web preview (currently native only, because the image needs the auth header).

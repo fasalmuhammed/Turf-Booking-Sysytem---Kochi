@@ -20,7 +20,8 @@ import { ops } from '../services/settings.js';
 import { sendConfirmation } from '../services/whatsapp/bot/messages.js';
 import { normalizePhone } from '../utils/misc.js';
 import { body, bool, date, InputError, int, reqInt, str } from '../utils/validate.js';
-import { bookingJson, idem, mustBooking, ownerId, paymentJson } from './helpers.js';
+import { findGround } from '../services/grounds.js';
+import { bookingJson, idem, mustBooking, ownerId, paymentJson, turfParam } from './helpers.js';
 
 const FILTERS = ['all', 'confirmed', 'pending', 'completed', 'cancelled'] as const;
 
@@ -51,7 +52,9 @@ export function detail(req: Request, res: Response) {
 
 export function priceQuote(req: Request, res: Response) {
   const q = body(req.query);
-  res.json(quote(ops(), reqInt(q, 'start', { min: 0, max: 2880 }), reqInt(q, 'slots', { min: 1, max: 12 })));
+  const turfId = turfParam(q.turf);
+  if (turfId && !findGround(turfId)) throw new InputError('Unknown ground.');
+  res.json(quote(ops(turfId), reqInt(q, 'start', { min: 0, max: 2880 }), reqInt(q, 'slots', { min: 1, max: 12 }), q.date ? date(q.date) : undefined));
 }
 
 export function customerLookup(req: Request, res: Response) {
@@ -73,7 +76,18 @@ export async function create(req: Request, res: Response) {
   const method = str(b, 'method', { max: 20 }) || 'cash';
   if (!['cash', 'upi', 'card', 'other'].includes(method)) throw new InputError('Unknown payment method.');
   const customer = customerForManualBooking(phone, name);
-  let booking = createManualBooking({ customerId: customer.id, date: day, start, slots, name, phone, notes: str(b, 'notes', { max: 500 }), ownerId: ownerId(req) });
+  let booking = createManualBooking({
+    customerId: customer.id,
+    date: day,
+    start,
+    slots,
+    name,
+    phone,
+    notes: str(b, 'notes', { max: 500 }),
+    ownerId: ownerId(req),
+    turfId: turfParam(b.turfId),
+    sport: str(b, 'sport', { max: 30 }),
+  });
   if (paidNow > 0) {
     booking = recordPayment(booking.id, {
       amount: Math.min(paidNow, booking.total_amount),

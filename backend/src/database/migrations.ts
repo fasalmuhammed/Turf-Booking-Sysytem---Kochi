@@ -225,4 +225,13 @@ export const migrations: Migration[] = [
   DROP TABLE IF EXISTS push_subscriptions;
   DELETE FROM app_kv WHERE key = 'vapid';
   `,
+  /* 4: several grounds per business, each with its own prices; the sport a customer picked */ `
+  ALTER TABLE turfs ADD COLUMN short_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE turfs ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
+  -- NULL = use the business-wide price from settings; 0 for peak/weekend = no surcharge on this ground
+  ALTER TABLE turfs ADD COLUMN base_price INTEGER;
+  ALTER TABLE turfs ADD COLUMN peak_price INTEGER;
+  ALTER TABLE turfs ADD COLUMN weekend_price INTEGER;
+  ALTER TABLE bookings ADD COLUMN sport TEXT NOT NULL DEFAULT '';
+  `,
 ];

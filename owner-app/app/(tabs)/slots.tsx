@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { DateStrip } from '@/components/DateStrip';
 import { DayStrip } from '@/components/DayStrip';
 import { Field } from '@/components/Field';
+import { GroundPicker, useGrounds } from '@/components/GroundPicker';
 import { Card, Screen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState, Skeleton } from '@/components/States';
@@ -26,7 +27,9 @@ export default function Slots() {
   const [unblock, setUnblock] = useState<Slot | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPast, setShowPast] = useState(false);
-  const { data, error, refreshing, refresh, reload } = useApi<SlotsResponse>(`/slots?date=${date}`, ['slot:updated']);
+  const grounds = useGrounds();
+  const [turf, setTurf] = useState<number | null>(grounds[0]?.id ?? null);
+  const { data, error, refreshing, refresh, reload } = useApi<SlotsResponse>(`/slots?date=${date}${turf ? `&turf=${turf}` : ''}`, ['slot:updated', 'settings:updated']);
 
   const pick = (d: string) => {
     setDate(d);
@@ -46,7 +49,7 @@ export default function Slots() {
   const doBlock = async () => {
     setBusy(true);
     try {
-      await post('/slots/block', { date, starts: selected, reason: reason.trim() });
+      await post('/slots/block', { date, starts: selected, reason: reason.trim(), turfId: data?.turfId });
       toast(selected.length === 1 ? 'Slot blocked' : `${selected.length} slots blocked`);
       setSelected([]);
       setReason('');
@@ -97,7 +100,9 @@ export default function Slots() {
                   variant="secondary"
                   icon="plus"
                   title="Book"
-                  onPress={() => router.push({ pathname: '/booking/new', params: { date, start: String(selected[0]), slots: String(selected.length) } })}
+                  onPress={() =>
+                    router.push({ pathname: '/booking/new', params: { date, start: String(selected[0]), slots: String(selected.length), ...(data?.turfId ? { turf: String(data.turfId) } : {}) } })
+                  }
                 />
               ) : null}
               <Button className="flex-1" icon="slash" title="Block" onPress={() => setBlockOpen(true)} />
@@ -106,6 +111,17 @@ export default function Slots() {
         ) : undefined
       }
     >
+      {grounds.length > 1 ? (
+        <View className="pt-3">
+          <GroundPicker
+            value={turf}
+            onChange={(id) => {
+              setTurf(id);
+              setSelected([]);
+            }}
+          />
+        </View>
+      ) : null}
       <DateStrip value={date} onChange={pick} />
       {error && !data ? <ErrorState error={error} onRetry={refresh} /> : null}
       {!data && !error ? <Skeleton rows={8} height={56} /> : null}

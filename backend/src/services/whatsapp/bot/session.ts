@@ -3,6 +3,7 @@ import { tid } from '../../../tenant.js';
 
 export type BotState =
   | 'idle'
+  | 'pick_ground'
   | 'pick_date'
   | 'pick_other_date'
   | 'pick_slot'
@@ -17,6 +18,9 @@ export type BotState =
 export interface SessionData {
   /** calendar day being browsed */
   day?: string;
+  /** ground and sport picked for a new booking */
+  turfId?: number;
+  sport?: string;
   /** booking the customer is working on (held / awaiting payment / being managed) */
   bookingId?: number;
   /** options from the last interactive message so typed numbers / titles still work */

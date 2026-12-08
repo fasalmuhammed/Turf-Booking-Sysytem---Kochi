@@ -11,6 +11,11 @@ export interface Booking {
   end: number;
   name: string;
   phone: string;
+  turfId: number;
+  /** short ground label ("7s"), or the full name when it has none */
+  ground: string;
+  groundName: string;
+  /** sport the customer picked ('' when not asked) */
   sport: string;
   total: number;
   discount: number;
@@ -56,6 +61,8 @@ export interface PendingPayment extends Payment {
   start_minute: number;
   end_minute: number;
   booking_status: BookingStatus;
+  ground: string;
+  sport: string;
 }
 
 export interface HistoryPayment extends Payment {
@@ -75,12 +82,25 @@ export interface Ops {
   leadMinutes: number;
 }
 
+/** A bookable ground; prices are the ones that apply (own price or the business-wide one). */
+export interface Ground {
+  id: number;
+  name: string;
+  shortName: string;
+  sports: string[];
+  basePrice: number;
+  peakPrice: number | null;
+  weekendPrice: number | null;
+  own: { basePrice: number | null; peakPrice: number | null; weekendPrice: number | null };
+}
+
 export interface Profile {
   owner: { id: number; username: string; name: string };
   tenant: { id: number; name: string; slug: string };
   whatsappMode: 'simulator' | 'cloud';
   unread: number;
   ops: Ops;
+  grounds: Ground[];
 }
 
 export interface LoginResponse extends Profile {
@@ -114,6 +134,7 @@ export interface Slot {
 
 export interface SlotsResponse {
   date: string;
+  turfId: number;
   slots: Slot[];
   counts: { available: number; booked: number; blocked: number };
 }

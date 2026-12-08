@@ -1,0 +1,28 @@
+{
+  "business": { "name": "Green Field Arena", "slug": "green-field", "bookingPrefix": "GF" },
+  "owner": { "username": "greenfield", "password": "Change-Me-123", "name": "Owner Name" },
+  "grounds": [
+    { "name": "Green Field 7s", "shortName": "7s", "sports": ["Football", "Cricket"], "basePrice": 1500, "peakPrice": null, "weekendPrice": null },
+    { "name": "Green Field 5s", "shortName": "5s", "sports": ["Football"], "basePrice": 1000 }
+  ],
+  "settings": {
+    "owner_name": "Owner Name",
+    "business_phone": "9876543210",
+    "turf_location": "Area, City",
+    "maps_link": "https://maps.google.com/?q=Kochi",
+    "open_time": 360,
+    "close_time": 1380,
+    "slot_minutes": 60,
+    "max_slots_per_booking": 2,
+    "booking_window_days": 30,
+    "advance_type": "percent",
+    "advance_percent": 25,
+    "hold_minutes": 10,
+    "upi_id": "",
+    "upi_name": "",
+    "allow_customer_cancel": false,
+    "allow_reschedule": false
+  },
+  "whatsappMode": "simulator",
+  "todo": ["Anything still missing from the client's answers"]
+}

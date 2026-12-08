@@ -7,7 +7,8 @@ import { logActivity, type Actor } from '../activity.js';
 import { holdLapsed, isRangeBookable, isWithinBookingWindow } from './availability.js';
 import { quote } from './pricing.js';
 import { getBool, getNumber, ops } from '../settings.js';
-import { activeTurf, nextBookingCode } from '../tenants.js';
+import { groundOrDefault, sportsOf } from '../grounds.js';
+import { nextBookingCode } from '../tenants.js';
 
 export class BookingError extends Error {
   constructor(
@@ -20,12 +21,13 @@ export class BookingError extends Error {
 
 export interface BookingView extends Booking {
   turf_name: string;
+  turf_short: string;
   sports: string;
   customer_phone: string;
 }
 
 const VIEW = `
-  SELECT b.*, t.name AS turf_name, t.sports, c.phone AS customer_phone
+  SELECT b.*, t.name AS turf_name, t.short_name AS turf_short, t.sports, c.phone AS customer_phone
     FROM bookings b
     JOIN turfs t ON t.id = b.turf_id
     JOIN customers c ON c.id = b.customer_id`;
@@ -111,7 +113,16 @@ export interface HoldInput {
   slots: number;
   name: string;
   phone: string;
+  /** ground (default: the first) and the sport picked on it */
+  turfId?: number;
+  sport?: string;
   nowMs?: number;
+}
+
+/** The sport to store: one the ground offers, else '' (not asked). */
+function sportFor(turf: { sports: string }, sport?: string): string {
+  if (!sport) return '';
+  return sportsOf(turf).find((s) => s.toLowerCase() === sport.trim().toLowerCase()) ?? '';
 }
 
 /**
@@ -122,8 +133,8 @@ export function createHold(input: HoldInput): BookingView {
   const nowMs = input.nowMs ?? Date.now();
   const id = tx(() => {
     expireLapsedHolds(nowMs);
-    const o = ops();
-    const turf = activeTurf();
+    const turf = groundOrDefault(input.turfId);
+    const o = ops(turf.id);
     if (!Number.isInteger(input.slots) || input.slots < 1 || input.slots > o.maxSlots) throw new BookingError('Invalid duration.', 'invalid');
     if (!isWithinBookingWindow(input.date, nowMs)) throw new BookingError('That date is outside the booking window.', 'invalid');
 
@@ -140,14 +151,14 @@ export function createHold(input: HoldInput): BookingView {
     }
 
     const end = input.start + input.slots * o.slot;
-    const check = isRangeBookable(input.date, input.start, end, { nowMs });
+    const check = isRangeBookable(input.date, input.start, end, { nowMs, turfId: turf.id });
     if (!check.ok) throw new BookingError(check.reason, 'unavailable');
-    const q = quote(o, input.start, input.slots);
+    const q = quote(o, input.start, input.slots, input.date);
     const newId = run(
-      `INSERT INTO bookings (tenant_id, code, turf_id, customer_id, date, start_minute, end_minute, contact_name, contact_phone,
+      `INSERT INTO bookings (tenant_id, code, turf_id, customer_id, date, start_minute, end_minute, contact_name, contact_phone, sport,
                              total_amount, discount_amount, price_note, advance_amount, status, payment_status, hold_expires_at,
                              source, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'held', 'unpaid', ?, 'whatsapp', ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'held', 'unpaid', ?, 'whatsapp', ?, ?)`,
       tid(),
       nextBookingCode(),
       turf.id,
@@ -157,6 +168,7 @@ export function createHold(input: HoldInput): BookingView {
       end,
       input.name,
       input.phone,
+      sportFor(turf, input.sport),
       q.total,
       q.discount,
       q.note,
@@ -177,12 +189,12 @@ export function extendHold(bookingId: number, customerId: number, nowMs = Date.n
   return tx(() => {
     const b = mustGet(bookingId);
     if (b.customer_id !== customerId || b.status !== 'held' || holdLapsed(b, nowMs)) return null;
-    const o = ops();
+    const o = ops(b.turf_id);
     const slots = (b.end_minute - b.start_minute) / o.slot;
     if (slots >= o.maxSlots) return null;
     const newEnd = b.end_minute + o.slot;
-    if (!isRangeBookable(b.date, b.end_minute, newEnd, { nowMs, excludeBookingId: b.id, ignoreLeadTime: true }).ok) return null;
-    const q = quote(o, b.start_minute, slots + 1);
+    if (!isRangeBookable(b.date, b.end_minute, newEnd, { nowMs, excludeBookingId: b.id, ignoreLeadTime: true, turfId: b.turf_id }).ok) return null;
+    const q = quote(o, b.start_minute, slots + 1, b.date);
     run(
       'UPDATE bookings SET end_minute = ?, total_amount = ?, discount_amount = ?, price_note = ?, advance_amount = ?, updated_at = ? WHERE id = ?',
       newEnd,
@@ -212,7 +224,7 @@ export function releaseBooking(bookingId: number, reason: string, nowMs = Date.n
 /** Re-reserves an expired booking if its slot is still free (late payment / "I paid" after expiry). */
 function reviveIfPossible(b: BookingView, nowMs: number): boolean {
   if (b.status !== 'expired') return true;
-  if (!isRangeBookable(b.date, b.start_minute, b.end_minute, { nowMs, excludeBookingId: b.id, ignoreLeadTime: true }).ok) return false;
+  if (!isRangeBookable(b.date, b.start_minute, b.end_minute, { nowMs, excludeBookingId: b.id, ignoreLeadTime: true, turfId: b.turf_id }).ok) return false;
   takeLocks(b);
   run("UPDATE bookings SET status = 'pending_payment', updated_at = ? WHERE id = ?", nowMs, b.id);
   logActivity(b.id, 'system', null, 'revived', 'Expired hold restored');
@@ -508,6 +520,8 @@ export interface ManualInput {
   phone: string;
   notes?: string;
   ownerId: number;
+  turfId?: number;
+  sport?: string;
   nowMs?: number;
 }
 
@@ -516,19 +530,24 @@ export function createManualBooking(input: ManualInput): BookingView {
   const nowMs = input.nowMs ?? Date.now();
   const id = tx(() => {
     expireLapsedHolds(nowMs);
-    const o = ops();
-    const turf = activeTurf();
+    let turf;
+    try {
+      turf = groundOrDefault(input.turfId);
+    } catch {
+      throw new BookingError('Choose a ground.', 'invalid');
+    }
+    const o = ops(turf.id);
     if (!Number.isInteger(input.slots) || input.slots < 1 || input.slots > 12) throw new BookingError('Invalid duration.', 'invalid');
     const end = input.start + input.slots * o.slot;
     if (toEpoch(input.date, end) <= nowMs) throw new BookingError('That slot is already over.', 'invalid');
-    const check = isRangeBookable(input.date, input.start, end, { nowMs, allowPast: true });
+    const check = isRangeBookable(input.date, input.start, end, { nowMs, allowPast: true, turfId: turf.id });
     if (!check.ok) throw new BookingError(check.reason, 'unavailable');
-    const q = quote(o, input.start, input.slots);
+    const q = quote(o, input.start, input.slots, input.date);
     const newId = run(
-      `INSERT INTO bookings (tenant_id, code, turf_id, customer_id, date, start_minute, end_minute, contact_name, contact_phone,
+      `INSERT INTO bookings (tenant_id, code, turf_id, customer_id, date, start_minute, end_minute, contact_name, contact_phone, sport,
                              total_amount, discount_amount, price_note, advance_amount, status, payment_status, source, notes,
                              created_at, updated_at, confirmed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', 'unpaid', 'owner', ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', 'unpaid', 'owner', ?, ?, ?, ?)`,
       tid(),
       nextBookingCode(),
       turf.id,
@@ -538,6 +557,7 @@ export function createManualBooking(input: ManualInput): BookingView {
       end,
       input.name,
       input.phone,
+      sportFor(turf, input.sport),
       q.total,
       q.discount,
       q.note,
@@ -627,12 +647,12 @@ export function rescheduleBooking(
     const check = rescheduleCheck(b, opts.by, nowMs);
     if (!check.allowed) throw new BookingError(check.reason, 'not_allowed');
     if (opts.by === 'customer' && !isWithinBookingWindow(newDate, nowMs)) throw new BookingError('That date is outside the booking window.', 'invalid');
-    const o = ops();
+    const o = ops(b.turf_id);
     const slots = Math.max(1, Math.round((b.end_minute - b.start_minute) / o.slot));
     const newEnd = newStart + slots * o.slot;
-    const ok = isRangeBookable(newDate, newStart, newEnd, { nowMs, excludeBookingId: b.id, ignoreLeadTime: opts.by === 'owner' });
+    const ok = isRangeBookable(newDate, newStart, newEnd, { nowMs, excludeBookingId: b.id, ignoreLeadTime: opts.by === 'owner', turfId: b.turf_id });
     if (!ok.ok) throw new BookingError(ok.reason, 'unavailable');
-    const q = quote(o, newStart, slots);
+    const q = quote(o, newStart, slots, newDate);
     releaseLocks(b.id);
     run(
       `UPDATE bookings SET date = ?, start_minute = ?, end_minute = ?, total_amount = ?, discount_amount = ?, price_note = ?,

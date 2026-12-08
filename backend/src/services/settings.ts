@@ -1,5 +1,6 @@
-import { all, run } from '../database/index.js';
+import { all, get, run } from '../database/index.js';
 import { tid } from '../tenant.js';
+import type { Turf } from '../types.js';
 
 /**
  * Every per-tenant business setting with its default value. Times are minutes
@@ -26,7 +27,13 @@ export const SETTING_DEFAULTS = {
   early_bird_start: '360',
   early_bird_end: '540',
   early_bird_price: '800',
+  // Saturday and Sunday: one price all day (grounds may override it)
+  weekend_enabled: 'false',
+  weekend_price: '1200',
+  // advance to confirm: a fixed amount, or a percentage of the total
+  advance_type: 'fixed',
   advance_amount: '300',
+  advance_percent: '25',
   hold_minutes: '10',
   booking_window_days: '7',
   max_slots_per_booking: '3',
@@ -106,24 +113,43 @@ export interface OpsConfig {
   basePrice: number;
   peak: { start: number; end: number; price: number } | null;
   earlyBird: { start: number; end: number; price: number } | null;
+  /** price per hour on Saturday and Sunday (all day), or null */
+  weekendPrice: number | null;
+  /** fixed advance in rupees (used when advancePercent is null) */
   advance: number;
+  /** advance as a percentage of the total, or null for a fixed amount */
+  advancePercent: number | null;
   holdMinutes: number;
   windowDays: number;
   maxSlots: number;
   leadMinutes: number;
 }
 
-/** Operating rules in one typed object (read once per request). */
-export function ops(): OpsConfig {
+/**
+ * Operating rules in one typed object (read once per request). Prices come
+ * from the ground when it sets its own (`turfId`, default: the first ground),
+ * otherwise from the business-wide settings.
+ */
+export function ops(turfId?: number): OpsConfig {
   const n = getNumber;
+  const turf = get<Pick<Turf, 'base_price' | 'peak_price' | 'weekend_price'>>(
+    `SELECT base_price, peak_price, weekend_price FROM turfs WHERE tenant_id = ? AND active = 1 ${turfId ? 'AND id = ?' : ''} ORDER BY sort_order, id LIMIT 1`,
+    ...(turfId ? [tid(), turfId] : [tid()]),
+  );
+  const peakWindow = { start: n('peak_start'), end: n('peak_end') };
+  const peakPrice = turf?.peak_price ?? (getBool('peak_enabled') ? n('peak_price') : 0);
+  const weekendPrice = turf?.weekend_price ?? (getBool('weekend_enabled') ? n('weekend_price') : 0);
+  const percent = getSetting('advance_type') === 'percent';
   return {
     open: n('open_time'),
     close: n('close_time'),
     slot: n('slot_minutes'),
-    basePrice: n('base_price'),
-    peak: getBool('peak_enabled') ? { start: n('peak_start'), end: n('peak_end'), price: n('peak_price') } : null,
+    basePrice: turf?.base_price ?? n('base_price'),
+    peak: peakPrice > 0 ? { ...peakWindow, price: peakPrice } : null,
     earlyBird: getBool('early_bird_enabled') ? { start: n('early_bird_start'), end: n('early_bird_end'), price: n('early_bird_price') } : null,
+    weekendPrice: weekendPrice > 0 ? weekendPrice : null,
     advance: Math.max(0, n('advance_amount')),
+    advancePercent: percent ? Math.max(0, Math.min(100, n('advance_percent'))) : null,
     holdMinutes: Math.max(2, n('hold_minutes')),
     windowDays: Math.max(1, Math.min(60, n('booking_window_days'))),
     maxSlots: Math.max(1, Math.min(6, n('max_slots_per_booking'))),

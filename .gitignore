@@ -26,3 +26,7 @@ owner-app/expo-env.d.ts
 
 # local recordings
 demo-video/
+
+# client profiles hold a client's details and owner password: keep them out of git
+backend/clients/*.json
+!backend/clients/example.json

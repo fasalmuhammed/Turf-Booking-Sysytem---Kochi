@@ -4,6 +4,7 @@ import { logActivity } from '../services/activity.js';
 import { attemptLogin, changePassword, ownerFromToken, revokeSession } from '../services/auth.service.js';
 import { unreadCount } from '../services/notifications/notifications.js';
 import { getAllSettings, ops } from '../services/settings.js';
+import { groundJson, listGrounds } from '../services/grounds.js';
 import { getTenant } from '../services/tenants.js';
 import { isMock } from '../services/whatsapp/client.js';
 import { runWithTenant } from '../tenant.js';
@@ -19,6 +20,7 @@ function profile(owner: { id: number; username: string; name: string }) {
     whatsappMode: isMock() ? 'simulator' : 'cloud',
     unread: unreadCount(),
     ops: ops(),
+    grounds: listGrounds().map(groundJson),
   };
 }
 

@@ -17,7 +17,7 @@ backend/             Node.js + Express + SQLite + Socket.IO (TypeScript)
   src/database/      SQLite connection + migrations (records are migrated, never dropped)
   src/sockets/       Socket.IO server (JWT handshake, one room per business)
   src/server.ts      entry point
-  tests/             62 automated tests (node:test)
+  tests/             66 automated tests (node:test)
   scripts/           demo reset, create owner, onboard business, backup
 owner-app/           Expo SDK 58, TypeScript, Expo Router, NativeWind
   app/(auth)/        sign-in
@@ -131,7 +131,7 @@ The backend sends through Expo's free push service.
 ## 6. Tests
 
 ```bash
-npm test                # backend: 62 tests (auth, bot, booking, concurrency, sockets, webhook…)
+npm test                # backend: 66 tests (auth, bot, booking, grounds, concurrency, sockets, webhook…)
 npm run typecheck       # backend + owner app
 ```
 

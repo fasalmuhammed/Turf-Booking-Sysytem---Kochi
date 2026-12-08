@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { BookingRow } from '@/components/BookingRow';
 import { Button } from '@/components/Button';
+import { useGrounds } from '@/components/GroundPicker';
 import { Card, Screen, Section } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
@@ -20,6 +21,7 @@ const REASONS = ['Payment not received', 'Amount does not match', 'Wrong UPI ref
 export default function Payments() {
   const toast = useToast();
   const { refreshBadges } = useLive();
+  const grounds = useGrounds();
   const { data, error, refreshing, refresh, reload } = useApi<PaymentsResponse>('/payments', ['payment:submitted', 'payment:verified', 'booking:updated', 'dashboard:updated']);
   const [busy, setBusy] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState<PendingPayment | null>(null);
@@ -90,6 +92,7 @@ export default function Payments() {
                           <Text className="mt-0.5 text-[15px] font-semibold text-ink">{p.contact_name}</Text>
                           <Text className="mt-0.5 text-sm text-ink-2">
                             {p.code} · {dayLabel(p.date)}, {timeRange(p.start_minute, p.end_minute)}
+                            {p.ground && grounds.length > 1 ? ` · ${[p.ground, p.sport].filter(Boolean).join(' ')}` : ''}
                           </Text>
                         </View>
                         <Text className="text-xs text-ink-3">{ago(p.created_at)}</Text>

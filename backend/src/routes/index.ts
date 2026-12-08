@@ -2,6 +2,7 @@ import express from 'express';
 import * as auth from '../controllers/auth.controller.js';
 import * as bookings from '../controllers/bookings.controller.js';
 import { dashboard } from '../controllers/dashboard.controller.js';
+import * as grounds from '../controllers/grounds.controller.js';
 import * as notifications from '../controllers/notifications.controller.js';
 import * as payments from '../controllers/payments.controller.js';
 import * as settings from '../controllers/settings.controller.js';
@@ -59,6 +60,9 @@ export function apiRouter() {
   r.post('/payments/:id/verify', payments.verify);
   r.post('/payments/:id/reject', payments.reject);
   r.get('/payments/:id/proof', payments.proof);
+
+  r.get('/grounds', grounds.list);
+  r.put('/grounds/:id', grounds.update);
 
   r.get('/settings', settings.get);
   r.put('/settings', settings.update);

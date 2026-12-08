@@ -17,6 +17,7 @@ import {
 } from '../../booking/bookings.js';
 import { displayName, setCustomerName } from '../../booking/customers.js';
 import * as effects from '../../effects.js';
+import { groundLabel, listGrounds, sportsOf } from '../../grounds.js';
 import { getSetting, ops, turfName } from '../../settings.js';
 import { tid } from '../../../tenant.js';
 import { rupees } from '../../../utils/misc.js';
@@ -27,9 +28,9 @@ import { bookingDay, bookingTime, contactText, detailsText, sendPaymentRequest, 
 /** Booking being managed in the reschedule flow, or undefined in the booking flow. */
 type Target = number | undefined;
 
-const ids = (rs: Target) => ({
+const ids = (rs: Target, turfId?: number) => ({
   date: (tok: string) => (rs ? `rd:${rs}:${tok}` : `d:${tok}`),
-  slot: (date: string, start: number) => (rs ? `rs:${rs}:${date}:${start}` : `s:${date}:${start}`),
+  slot: (date: string, start: number) => (rs ? `rs:${rs}:${date}:${start}` : `s:${date}:${start}${turfId ? `:${turfId}` : ''}`),
   page: (day: string, page: number, period = '') => (rs ? `rsp:${rs}:${day}:${page}:${period}` : `sp:${day}:${page}:${period}`),
 });
 
@@ -57,15 +58,94 @@ export async function showWelcome(ctx: Ctx, note = '') {
   });
 }
 
+/* ------------------- Stage 1b · Pick ground and sport ------------------ */
+
+interface Choice {
+  turfId: number;
+  sport: string;
+  title: string;
+  description: string;
+}
+
+/** Every bookable ground × sport, e.g. "7s Football", "5s Box Cricket". */
+function choices(): Choice[] {
+  const grounds = listGrounds();
+  return grounds.flatMap((g) => {
+    const sports = sportsOf(g);
+    const o = ops(g.id);
+    const label = groundLabel(g);
+    const price = `${rupees(o.basePrice)}/hr`;
+    return sports.map((sport) => ({
+      turfId: g.id,
+      sport: sports.length > 1 ? sport : '',
+      title: (grounds.length > 1 && label !== g.name ? `${label} ${sport}` : sport).slice(0, 24),
+      description: `${g.name} · ${price}`.slice(0, 72),
+    }));
+  });
+}
+
+/** "Book a Slot": asks for the ground and sport first when there is more than one choice. */
+export async function startBooking(ctx: Ctx) {
+  const list = choices();
+  if (list.length > 1) return askGround(ctx, list);
+  ctx.session.data.turfId = list[0]?.turfId;
+  ctx.session.data.sport = list[0]?.sport || undefined;
+  return askDate(ctx);
+}
+
+export async function askGround(ctx: Ctx, list = choices()) {
+  ctx.session.state = 'pick_ground';
+  ctx.session.data.turfId = undefined;
+  ctx.session.data.sport = undefined;
+  const grounds = listGrounds();
+  const lines = grounds.map((g) => {
+    const o = ops(g.id);
+    const extra = [o.peak ? `${rupees(o.peak.price)}/hr peak` : '', o.weekendPrice ? `${rupees(o.weekendPrice)}/hr weekends` : ''].filter(Boolean).join(', ');
+    return `*${g.name}*\n${sportsOf(g).join(' · ')} · ${rupees(o.basePrice)}/hr${extra ? ` (${extra})` : ''}`;
+  });
+  await reply(ctx, {
+    kind: 'list',
+    body: `⚽ What would you like to play?\n\n${lines.join('\n\n')}`,
+    button: 'Choose Ground',
+    sections: [{ title: grounds.length > 1 ? 'Ground and sport' : 'Sport', rows: list.slice(0, 10).map((c) => ({ id: `g:${c.turfId}:${c.sport}`, title: c.title, description: c.description })) }],
+  });
+}
+
+export async function onGround(ctx: Ctx, turfId: number, sport: string) {
+  const c = choices().find((x) => x.turfId === turfId && x.sport === sport);
+  if (!c) return askGround(ctx);
+  ctx.session.data.turfId = c.turfId;
+  ctx.session.data.sport = c.sport || undefined;
+  return askDate(ctx);
+}
+
+/** Ground being booked: the booking's own (reschedule), else the one picked, else the only one. */
+function turfOf(ctx: Ctx, rs?: Target): number | undefined {
+  if (rs) return getBooking(rs)?.turf_id;
+  if (ctx.session.data.turfId) return ctx.session.data.turfId;
+  const grounds = listGrounds();
+  return grounds.length === 1 ? grounds[0]!.id : undefined;
+}
+
+/** Label of what is being booked, e.g. "7s Football", for message headings ('' with one ground and sport). */
+function pickedLabel(ctx: Ctx, rs?: Target): string {
+  const id = turfOf(ctx, rs);
+  if (!id || choices().length <= 1) return '';
+  const c = choices().find((x) => x.turfId === id && x.sport === (rs ? (getBooking(rs)?.sport ?? '') : (ctx.session.data.sport ?? '')));
+  return c?.title ?? groundLabel(listGrounds().find((g) => g.id === id) ?? { short_name: '', name: '' });
+}
+
 /* ------------------------ Stage 2 · Pick a date ------------------------ */
 
 export async function askDate(ctx: Ctx, rs?: Target) {
+  if (!rs && !turfOf(ctx)) return askGround(ctx);
   ctx.session.state = rs ? 'reschedule_date' : 'pick_date';
   if (rs) ctx.session.data.bookingId = rs;
   const id = ids(rs);
+  const what = pickedLabel(ctx, rs);
   await reply(ctx, {
     kind: 'buttons',
-    body: rs ? `🔄 Select a new date for booking *${getBooking(rs)?.code}*.` : '📅 Select your booking date.',
+    body: rs ? `🔄 Select a new date for booking *${getBooking(rs)?.code}*.` : `📅 Select your booking date${what ? ` for *${what}*` : ''}.`,
     buttons: [
       { id: id.date('today'), title: 'Today' },
       { id: id.date('tomorrow'), title: 'Tomorrow' },
@@ -100,7 +180,7 @@ async function askOtherDate(ctx: Ctx, rs?: Target) {
       {
         title: 'Dates',
         rows: days.map((d) => {
-          const free = slotsForCalendarDay(d, ctx.nowMs).length;
+          const free = slotsForCalendarDay(d, ctx.nowMs, turfOf(ctx, rs)).length;
           return { id: id.date(d), title: formatDate(d), description: free ? `${free} slot${free > 1 ? 's' : ''} available` : 'Fully booked' };
         }),
       },
@@ -132,19 +212,22 @@ export async function showSlots(ctx: Ctx, day: string, page = 0, rs?: Target, pe
     await text(ctx, `📅 We take bookings up to ${windowDays} days ahead. Please choose an earlier date.`);
     return askDate(ctx, rs);
   }
+  const turfId = turfOf(ctx, rs);
+  if (!rs && !turfId) return askGround(ctx);
   ctx.session.state = rs ? 'reschedule_slot' : 'pick_slot';
   ctx.session.data.day = day;
 
-  let slots: Slot[] = slotsForCalendarDay(day, ctx.nowMs);
+  let slots: Slot[] = slotsForCalendarDay(day, ctx.nowMs, turfId);
   if (rs) {
     const b = own(ctx, rs);
     if (!b) return showWelcome(ctx);
     const n = slotCount(b);
-    slots = slots.filter((s) => consecutiveFree(s.date, s.start, n, ctx.nowMs, b.id) >= n);
+    slots = slots.filter((s) => consecutiveFree(s.date, s.start, n, ctx.nowMs, b.id, b.turf_id) >= n);
   }
+  const what = pickedLabel(ctx, rs);
   const label = dayLabel(day, ctx.nowMs);
-  const forLabel = label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : label;
-  const id = ids(rs);
+  const forLabel = `${label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : label}${what ? ` · ${what}` : ''}`;
+  const id = ids(rs, listGrounds().length > 1 ? turfId : undefined);
 
   if (slots.length === 0) {
     const buttons = [
@@ -192,7 +275,7 @@ export async function showSlots(ctx: Ctx, day: string, page = 0, rs?: Target, pe
     return;
   }
 
-  const o = ops();
+  const o = ops(turfId);
   const pool = period ? (groups.find((g) => g.key === period)?.slots ?? slots) : slots;
   const { rows, pages, page: p } = paged(
     pool,
@@ -231,11 +314,28 @@ export function periodOf(s: Pick<Slot, 'start'>): string {
 
 /* ------------------- Stage 4 · Summary and payment -------------------- */
 
-export async function pickSlot(ctx: Ctx, date: string, start: number) {
+export async function pickSlot(ctx: Ctx, date: string, start: number, turfId?: number) {
   const name = displayName(ctx.customer);
+  if (turfId && turfId !== ctx.session.data.turfId) {
+    // a slot button from an earlier list: book the ground it was for
+    ctx.session.data.turfId = turfId;
+    ctx.session.data.sport = undefined;
+  }
+  turfId = turfOf(ctx);
+  if (!turfId) return askGround(ctx);
   let hold: BookingView;
   try {
-    hold = createHold({ customerId: ctx.customer.id, date, start, slots: 1, name: name || 'WhatsApp customer', phone: ctx.phone, nowMs: ctx.nowMs });
+    hold = createHold({
+      customerId: ctx.customer.id,
+      date,
+      start,
+      slots: 1,
+      name: name || 'WhatsApp customer',
+      phone: ctx.phone,
+      turfId,
+      sport: ctx.session.data.sport,
+      nowMs: ctx.nowMs,
+    });
   } catch (err) {
     return bookingError(ctx, err, () => showSlots(ctx, calendarDay(date, start), 0, undefined, periodOf({ start })));
   }
@@ -270,8 +370,8 @@ export async function showSummary(ctx: Ctx, id: number) {
   }
   ctx.session.state = 'summary';
   ctx.session.data.bookingId = b.id;
-  const o = ops();
-  const canExtend = slotCount(b) < o.maxSlots && consecutiveFree(b.date, b.end_minute, 1, ctx.nowMs, b.id) === 1;
+  const o = ops(b.turf_id);
+  const canExtend = slotCount(b) < o.maxSlots && consecutiveFree(b.date, b.end_minute, 1, ctx.nowMs, b.id, b.turf_id) === 1;
   const pay = b.advance_amount > 0 ? { id: `pay:${b.id}`, title: `Pay ${rupees(b.advance_amount)}` } : { id: `pay:${b.id}`, title: '✅ Confirm Booking' };
   const buttons = canExtend
     ? [pay, { id: `ext:${b.id}`, title: `➕ Add ${o.slot === 60 ? '1 hour' : `${o.slot} min`}` }, { id: `chg:${b.id}`, title: 'Change Slot' }]
@@ -296,6 +396,8 @@ export async function onChangeSlot(ctx: Ctx, id: number) {
   if (b) releaseBooking(b.id, 'Released (customer changed slot)', ctx.nowMs);
   ctx.session.data.bookingId = undefined;
   if (!b) return askDate(ctx);
+  ctx.session.data.turfId = b.turf_id;
+  ctx.session.data.sport = b.sport || undefined;
   const day = calendarDay(b.date, b.start_minute);
   return showSlots(ctx, day >= today(ctx.nowMs) ? day : today(ctx.nowMs), 0, undefined, periodOf({ start: b.start_minute }));
 }

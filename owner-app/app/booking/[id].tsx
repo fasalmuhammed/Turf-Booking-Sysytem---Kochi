@@ -124,6 +124,7 @@ export default function BookingScreen() {
 
           <Section title="Details">
             <Card>
+              {b.groundName && (b.ground !== b.groundName || b.sport) ? <Line label="Ground" value={[b.groundName, b.sport].filter(Boolean).join(' · ')} /> : null}
               <Line label="Booked via" value={b.source === 'whatsapp' ? 'WhatsApp' : b.source === 'owner' ? 'Owner app' : b.source} />
               <Line label="Created" value={`${dayLabel(todayIST(new Date(b.createdAt)))}, ${clockTime(b.createdAt)}`} />
               {b.rescheduleCount ? <Line label="Rescheduled" value={`${b.rescheduleCount} time${b.rescheduleCount > 1 ? 's' : ''}`} /> : null}
@@ -171,6 +172,7 @@ export default function BookingScreen() {
           {action === 'reschedule' ? (
             <RescheduleSheet
               date={b.date}
+              turfId={b.turfId}
               bookingMinutes={b.end - b.start}
               busy={busy === 'reschedule'}
               onClose={() => setAction(null)}
@@ -283,10 +285,24 @@ function RefundSheet({ due, busy, onClose, onSubmit }: { due: number; busy: bool
   );
 }
 
-function RescheduleSheet({ date, bookingMinutes, busy, onClose, onSubmit }: { date: string; bookingMinutes: number; busy: boolean; onClose: () => void; onSubmit: (v: Record<string, unknown>) => void }) {
+function RescheduleSheet({
+  date,
+  turfId,
+  bookingMinutes,
+  busy,
+  onClose,
+  onSubmit,
+}: {
+  date: string;
+  turfId?: number;
+  bookingMinutes: number;
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (v: Record<string, unknown>) => void;
+}) {
   const [day, setDay] = useState(date);
   const [start, setStart] = useState<number | null>(null);
-  const slots = useApi<SlotsResponse>(`/slots?date=${day}`, ['slot:updated']);
+  const slots = useApi<SlotsResponse>(`/slots?date=${day}${turfId ? `&turf=${turfId}` : ''}`, ['slot:updated']);
   const step = slots.data?.slots[0] ? slots.data.slots[0].end - slots.data.slots[0].start : 60;
   const span = Math.max(1, Math.round(bookingMinutes / step));
   return (

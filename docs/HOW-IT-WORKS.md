@@ -49,19 +49,22 @@ Both modes use the same bot, booking engine and database.
 ## 2. A booking, start to finish
 
 1. **Customer says "hi".** The bot replies with buttons: *Book a Slot*, *My Bookings*, *Contact Owner*.
-2. **Picks a date, then a slot.** The bot lists only free slots, in Asia/Kolkata time.
-3. **Confirms the summary.** The slot is now **held** for the customer (10 minutes by default, `BOOKING_HOLD_MINUTES`). Nobody else can take it while the hold lasts. The booking appears in the owner app straight away.
-4. **Pays the advance by UPI.** The bot sends a payment link with the turf's UPI ID and amount (₹300 by default). The customer pays in any UPI app, then sends the UPI reference number or a screenshot.
-5. **Owner verifies.** The app shows the payment under *Payments* with an alert. The owner checks the money arrived in their own UPI app, then taps **Verify & confirm**, or **Reject**.
-6. **Customer gets "Booking Confirmed"** on WhatsApp with the booking ID, for example `PZ1006`. A reminder is sent before the game.
+2. **Picks the ground and sport** (only asked when there is more than one choice), for example *7s Football* or *5s Box Cricket*, with each ground's price.
+3. **Picks a date, then a slot.** The bot lists only that ground's free slots, in Asia/Kolkata time.
+4. **Confirms the summary.** The slot is now **held** for the customer (10 minutes by default, `BOOKING_HOLD_MINUTES`). Nobody else can take it while the hold lasts. The booking appears in the owner app straight away.
+5. **Pays the advance by UPI.** The bot sends a payment link with the turf's UPI ID and the advance: a fixed amount (₹300 by default) or a percentage of the total, such as 25%. Without a UPI ID set, the bot tells the customer the turf will share payment details. The customer pays in any UPI app, then sends the UPI reference number or a screenshot.
+6. **Owner verifies.** The app shows the payment under *Payments* with an alert. The owner checks the money arrived in their own UPI app, then taps **Verify & confirm**, or **Reject**.
+7. **Customer gets "Booking Confirmed"** on WhatsApp with the booking ID, for example `PZ1006`. A reminder is sent before the game.
 
 If the hold runs out before payment, the booking **expires** and the slot frees itself. The scheduler checks every 30 seconds.
 
 **Booking statuses:** `held` → `pending_payment` → `pending_verification` → `confirmed` → `completed`, or `cancelled` / `expired`.
 
+**Grounds.** A business can have several grounds (for example a 7s and a 5s). Each ground has its own slots, so the 7s and the 5s can be booked at the same hour. Each ground can also have its own hourly, peak-hour and weekend price. The weekend price applies all day on Saturday and Sunday. Opening hours, slot length and policies are shared by all grounds.
+
 **No double booking.** Every booking change runs in a database transaction with slot locks, so two customers, or a customer and the owner, can never get the same slot. A second tap on *Verify* does nothing.
 
-**The owner can also:** add walk-in bookings, block or unblock slots, cancel or reschedule, record balance payments and refunds, and change prices, hours and the UPI ID.
+**The owner can also:** add walk-in bookings, block or unblock slots (per ground), cancel or reschedule, record balance payments and refunds, and change each ground's prices, the hours, the advance and the UPI ID.
 
 ## 3. Payments
 
@@ -111,6 +114,16 @@ Then:
 | Scripted 11-step demo | `npm run e2e` (needs `npm run demo` running) |
 
 The phone reaches the backend over Wi-Fi, so this computer must stay on. Guest or office Wi-Fi networks often block phones from reaching computers. If the app can't connect, open `http://<computer-ip>:3000/health` in the phone's browser to check.
+
+### Setting up a client business
+
+Each client gets a **profile** and **their own database**, so clients never mix with each other or with the demo.
+
+1. Copy `backend/clients/example.json` to `backend/clients/<client>.json` and fill it in from the client's answers: business name, owner login, grounds (name, short name, sports, prices) and settings (hours, booking length, booking window, advance, policies). Times are minutes after midnight: 6 AM = 360, 11 PM = 1380. Put anything still missing under `todo`.
+2. `npm run client:setup -- <client>` creates `backend/data/<slug>.sqlite`. Add `--sample` for a few fake bookings to show in a demo. Add `--reset` to start over; the old database is moved to `backend/data/backups/`.
+3. `npm run client -- <client>` starts the backend on that database, in simulator mode unless the profile says `"whatsappMode": "cloud"`.
+
+Client profiles hold the client's details and the owner's password, so git ignores them (only `example.json` is committed). Copy them to another PC by hand, like `.env`.
 
 ### Real WhatsApp (cloud mode)
 
@@ -188,7 +201,7 @@ A new APK is needed only when the app's own code changes. A local build with the
 
 | Tested | How |
 |---|---|
-| Backend: auth, bot flow, bookings, holds, concurrency, payments, sockets, webhook, settings | 62 automated tests (`npm test`) |
+| Backend: auth, bot flow, bookings, holds, concurrency, payments, sockets, webhook, settings, several grounds, weekend and percentage pricing | 66 automated tests (`npm test`) |
 | Full 11-step booking flow, including live events to the app | `npm run e2e` against a running backend |
 | Owner app on a real Android phone, connected to the live backend with real data on screen | Expo Go, 8 Dec 2026 |
 | Standalone APK installs and works on a real Android phone | Local Windows build installed on the owner's phone, signed in and showing live data, 8 Dec 2026. Name, package, CPU, signature and built-in server address were also checked |
@@ -206,6 +219,8 @@ A new APK is needed only when the app's own code changes. A local build with the
 | Bot messages and flow | `backend/src/services/whatsapp/bot/` |
 | Booking rules (holds, statuses, cancel, reschedule) | `backend/src/services/booking/` |
 | Prices, hours, UPI ID, policies (defaults and validation) | `backend/src/services/settings.ts`, `settings-schema.ts` |
+| Grounds and their prices | `backend/src/services/grounds.ts`, pricing rules in `backend/src/services/booking/pricing.ts` |
+| A client's setup | `backend/clients/<client>.json`, then `npm run client:setup` |
 | Live events | `backend/src/services/notifications/events.ts`, `backend/src/sockets/` |
 | App screens | `owner-app/app/` (tabs in `app/(tabs)/`) |
 | App colors and components | `owner-app/tailwind.config.js`, `owner-app/components/` |

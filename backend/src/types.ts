@@ -14,7 +14,15 @@ export interface Turf {
   id: number;
   tenant_id: number;
   name: string;
+  /** comma-separated, e.g. "Football,Box Cricket" */
   sports: string;
+  /** short label for buttons, e.g. "7s" */
+  short_name: string;
+  sort_order: number;
+  /** per-ground prices; null = the business-wide setting */
+  base_price: number | null;
+  peak_price: number | null;
+  weekend_price: number | null;
   active: number;
   created_at: number;
 }
@@ -44,6 +52,8 @@ export interface Booking {
   end_minute: number;
   contact_name: string;
   contact_phone: string;
+  /** sport the customer picked ('' = not asked) */
+  sport: string;
   total_amount: number;
   discount_amount: number;
   price_note: string;

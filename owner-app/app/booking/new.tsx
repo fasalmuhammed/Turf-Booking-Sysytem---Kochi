@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Chips } from '@/components/Chips';
 import { DateStrip } from '@/components/DateStrip';
 import { Field } from '@/components/Field';
+import { GroundPicker, useGrounds } from '@/components/GroundPicker';
 import { Card, Screen, Section } from '@/components/Screen';
 import { SlotPicker } from '@/components/SlotPicker';
 import { ErrorState, Skeleton } from '@/components/States';
@@ -21,10 +22,14 @@ type Method = 'cash' | 'upi' | 'card' | 'other';
 
 /** Manual booking for walk-ins and phone calls. Uses the same slot locks as WhatsApp, so double booking is impossible. */
 export default function NewBooking() {
-  const params = useLocalSearchParams<{ date?: string; start?: string; slots?: string }>();
+  const params = useLocalSearchParams<{ date?: string; start?: string; slots?: string; turf?: string }>();
   const { profile } = useAuth();
   const toast = useToast();
   const maxSlots = profile?.ops.maxSlots ?? 3;
+  const grounds = useGrounds();
+  const [turf, setTurf] = useState<number | null>(params.turf ? Number(params.turf) : (grounds[0]?.id ?? null));
+  const ground = grounds.find((g) => g.id === turf);
+  const [sport, setSport] = useState(ground && ground.sports.length > 1 ? ground.sports[0]! : '');
   const [date, setDate] = useState(params.date ?? todayIST());
   const [start, setStart] = useState<number | null>(params.start ? Number(params.start) : null);
   const [span, setSpan] = useState(params.slots ? Math.min(Number(params.slots), 6) : 1);
@@ -38,18 +43,18 @@ export default function NewBooking() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key = useRef(newIdempotencyKey());
-  const slots = useApi<SlotsResponse>(`/slots?date=${date}`, ['slot:updated']);
+  const slots = useApi<SlotsResponse>(`/slots?date=${date}${turf ? `&turf=${turf}` : ''}`, ['slot:updated']);
 
   useEffect(() => {
     if (start === null) return setQuote(null);
     let live = true;
-    get<Quote>(`/quote?start=${start}&slots=${span}`)
+    get<Quote>(`/quote?start=${start}&slots=${span}&date=${date}${turf ? `&turf=${turf}` : ''}`)
       .then((q) => live && setQuote(q))
       .catch(() => live && setQuote(null));
     return () => {
       live = false;
     };
-  }, [start, span]);
+  }, [start, span, date, turf]);
 
   // returning customers: fill in the name from their phone number
   useEffect(() => {
@@ -73,7 +78,7 @@ export default function NewBooking() {
     try {
       const r = await post<{ booking: Booking }>(
         '/bookings',
-        { date, start, slots: span, name: name.trim(), phone, paid: Number(paid) || 0, method, notes: notes.trim(), sendWhatsApp: notify },
+        { date, start, slots: span, turfId: turf ?? undefined, sport, name: name.trim(), phone, paid: Number(paid) || 0, method, notes: notes.trim(), sendWhatsApp: notify },
         { idempotencyKey: key.current },
       );
       toast(`${r.booking.code} booked for ${r.booking.name}`);
@@ -108,6 +113,26 @@ export default function NewBooking() {
         </View>
       }
     >
+      {grounds.length > 1 ? (
+        <View className="pt-3">
+          <GroundPicker
+            label="Ground"
+            value={turf}
+            onChange={(id) => {
+              setTurf(id);
+              setStart(null);
+              const g = grounds.find((x) => x.id === id);
+              setSport(g && g.sports.length > 1 ? g.sports[0]! : '');
+            }}
+          />
+        </View>
+      ) : null}
+      {ground && ground.sports.length > 1 ? (
+        <View className="gap-1.5 pt-3">
+          <Text className="px-4 text-sm font-semibold text-ink">Sport</Text>
+          <Chips options={ground.sports.map((s) => ({ value: s, label: s }))} value={sport} onChange={setSport} />
+        </View>
+      ) : null}
       <DateStrip
         value={date}
         onChange={(d) => {

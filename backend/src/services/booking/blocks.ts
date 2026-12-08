@@ -5,23 +5,23 @@ import { expireLapsedHolds } from './bookings.js';
 import { isRangeBookable } from './availability.js';
 import { BookingError } from './bookings.js';
 import { ops } from '../settings.js';
-import { activeTurf } from '../tenants.js';
+import { groundOrDefault } from '../grounds.js';
 import { formatMinute } from '../../utils/time.js';
 
 /**
  * Blocks one or more slots (maintenance, private events). Every slot must be
  * free; blocked slots disappear from WhatsApp immediately.
  */
-export function blockSlots(date: string, starts: number[], reason: string, ownerId: number, nowMs = Date.now()): number[] {
+export function blockSlots(date: string, starts: number[], reason: string, ownerId: number, nowMs = Date.now(), turfId?: number): number[] {
   const unique = [...new Set(starts)].sort((a, b) => a - b);
   if (unique.length === 0 || unique.length > 48) throw new BookingError('Select the slots to block.', 'invalid');
   return tx(() => {
     expireLapsedHolds(nowMs);
     const o = ops();
-    const turf = activeTurf();
+    const turf = groundOrDefault(turfId);
     const ids: number[] = [];
     for (const s of unique) {
-      const ok = isRangeBookable(date, s, s + o.slot, { nowMs, allowPast: true });
+      const ok = isRangeBookable(date, s, s + o.slot, { nowMs, allowPast: true, turfId: turf.id });
       if (!ok.ok) throw new BookingError(ok.reason.replace('That slot', `The ${formatMinute(s)} slot`), 'unavailable');
       ids.push(
         run(
@@ -37,7 +37,7 @@ export function blockSlots(date: string, starts: number[], reason: string, owner
         ).lastId,
       );
     }
-    logActivity(null, 'owner', ownerId, 'slots_blocked', `${date}: ${unique.length} slot(s)${reason ? ` — ${reason}` : ''}`);
+    logActivity(null, 'owner', ownerId, 'slots_blocked', `${turf.short_name || turf.name} ${date}: ${unique.length} slot(s)${reason ? ` — ${reason}` : ''}`);
     return ids;
   });
 }

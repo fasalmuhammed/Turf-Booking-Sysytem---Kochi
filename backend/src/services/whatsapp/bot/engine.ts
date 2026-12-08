@@ -77,7 +77,7 @@ async function processMessage(msg: InboundMessage) {
 const GREETING = /^(hi+|hello+|hey+|hai|helo|hola|namaste|namaskar|vanakkam|salaam|good (morning|afternoon|evening)|start|menu|main menu|home|restart|book|booking|book a slot|book slot|0)$/;
 const CANCEL = /^(cancel|stop|exit|quit)$/;
 const SAID_PAID = /\b(paid|done|payment (done|made|sent)|sent|transferred|completed)\b/;
-const FLOW_STATES = new Set(['pick_date', 'pick_other_date', 'pick_slot', 'ask_name', 'summary', 'awaiting_payment', 'reschedule_date', 'reschedule_other_date', 'reschedule_slot', 'confirm_cancel']);
+const FLOW_STATES = new Set(['pick_ground', 'pick_date', 'pick_other_date', 'pick_slot', 'ask_name', 'summary', 'awaiting_payment', 'reschedule_date', 'reschedule_other_date', 'reschedule_slot', 'confirm_cancel']);
 
 /** A UPI transaction reference (UTR) or similar payment id. */
 export function looksLikePaymentRef(raw: string): string | null {
@@ -171,6 +171,8 @@ async function reprompt(ctx: Ctx) {
   const { state, data } = ctx.session;
   const rs = state.startsWith('reschedule') ? data.bookingId : undefined;
   switch (state) {
+    case 'pick_ground':
+      return flow.askGround(ctx);
     case 'pick_date':
     case 'pick_other_date':
     case 'reschedule_date':
@@ -199,7 +201,9 @@ async function handleAction(ctx: Ctx, action: string) {
     case 'menu':
       return flow.showWelcome(ctx);
     case 'book':
-      return flow.askDate(ctx);
+      return flow.startBooking(ctx);
+    case 'g':
+      return flow.onGround(ctx, n(a), b);
     case 'mybk':
       return flow.showMyBookings(ctx);
     case 'contact':
@@ -208,7 +212,7 @@ async function handleAction(ctx: Ctx, action: string) {
     case 'd':
       return flow.onDateToken(ctx, a);
     case 's':
-      return flow.pickSlot(ctx, a, n(b));
+      return flow.pickSlot(ctx, a, n(b), c ? n(c) : undefined);
     case 'sp':
       return flow.showSlots(ctx, a, n(b), undefined, c || undefined);
     case 'pay':
