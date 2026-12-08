@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { SOCKET_URL } from './config';
+import { getSocketUrl } from './config';
 
 export const LIVE_EVENTS = [
   'booking:created',
@@ -27,7 +27,7 @@ export interface LivePayload {
  * own with backoff; while it is down the app keeps working over REST polling.
  */
 export function connectLive(token: string): Socket {
-  return io(SOCKET_URL, {
+  return io(getSocketUrl(), {
     path: '/socket.io',
     auth: { token },
     transports: ['websocket'],

@@ -12,7 +12,7 @@ import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { useApi } from '@/hooks/useApi';
 import { checkHealth, post, put } from '@/services/api';
-import { API_URL } from '@/services/config';
+import { getApiUrl } from '@/services/config';
 import { registerForPush, unregisterPush, type PushStatus } from '@/services/notifications';
 import type { Settings, SettingsResponse } from '@/types/api';
 import { formatMinute, phoneDisplay, rupees } from '@/utils/format';
@@ -108,8 +108,9 @@ export default function SettingsScreen() {
                 <View className="flex-1">
                   <Text className="text-xs text-ink-3">Address</Text>
                   <Text selectable className="mt-0.5 text-[15px] text-ink">
-                    {API_URL}
+                    {getApiUrl()}
                   </Text>
+                  <Text className="mt-1 text-xs text-ink-3">To change it, sign out and tap Change on the sign-in screen.</Text>
                 </View>
                 <View className="rounded-full bg-navy px-2.5 py-1">
                   <LiveDot />

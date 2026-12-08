@@ -29,6 +29,8 @@ scripts/             LAN IP helper, end-to-end demo script
 docs/                WhatsApp Cloud API + ngrok, deployment, testing, API reference
 ```
 
+How everything fits together, and how to build the Android app: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Handover notes and remaining work: [docs/HANDOFF.md](docs/HANDOFF.md).
+
 ## Requirements
 
 - Node.js 22.13 or newer (tested on Node 24), npm

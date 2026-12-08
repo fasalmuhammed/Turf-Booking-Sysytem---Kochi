@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, get, setApiToken, setUnauthorizedHandler } from '@/services/api';
+import { loadServerUrl } from '@/services/config';
 import { getItem, removeItem, setItem } from '@/services/storage';
 import type { LoginResponse, Profile } from '@/types/api';
 
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // restore the saved session on launch
   useEffect(() => {
     (async () => {
+      await loadServerUrl();
       const saved = await getItem(TOKEN_KEY).catch(() => null);
       if (saved) {
         setApiToken(saved);

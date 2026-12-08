@@ -21,14 +21,14 @@ export function BookingRow({ b, showDate = true, last = false }: { b: Booking; s
         </Text>
         <Text className="text-xs text-ink-3">{showDate ? dayLabel(b.date) : `till ${timeRange(b.start, b.end).split(' – ')[1]}`}</Text>
       </View>
-      <View className="flex-1 gap-1">
-        <Text numberOfLines={1} className="text-[15px] font-semibold text-ink">
-          {b.name}
-        </Text>
-        <View className="flex-row flex-wrap items-center gap-2">
-          <BookingPill status={b.status} />
+      <View className="flex-1 items-start gap-1">
+        <View className="flex-row items-baseline gap-2">
+          <Text numberOfLines={1} className="shrink text-[15px] font-semibold text-ink">
+            {b.name}
+          </Text>
           <Text className="text-xs text-ink-3">{b.code}</Text>
         </View>
+        <BookingPill status={b.status} />
       </View>
       <View className="items-end">
         <Text className="text-sm font-semibold text-ink" style={{ fontVariant: ['tabular-nums'] }}>

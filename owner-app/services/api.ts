@@ -1,4 +1,4 @@
-import { API_URL } from './config';
+import { getApiUrl } from './config';
 
 export class ApiError extends Error {
   constructor(
@@ -36,9 +36,9 @@ export async function api<T>(method: Method, path: string, body?: unknown, opts:
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 15_000);
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal });
+    res = await fetch(`${getApiUrl()}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal });
   } catch {
-    throw new ApiError(`Can't reach the server at ${API_URL}. Check that the backend is running and your phone is on the same Wi-Fi.`, 0, 'network');
+    throw new ApiError(`Can't reach the server at ${getApiUrl()}. Check that the backend is running and your phone is on the same Wi-Fi.`, 0, 'network');
   } finally {
     clearTimeout(timer);
   }
@@ -56,15 +56,15 @@ export const put = <T>(path: string, body: unknown) => api<T>('PUT', path, body)
 export const del = <T>(path: string, body?: unknown) => api<T>('DELETE', path, body);
 
 /** Server health, for the connection check on the sign-in and settings screens. */
-export async function checkHealth(): Promise<{ ok: boolean; whatsappMode?: string; error?: string }> {
+export async function checkHealth(base: string = getApiUrl()): Promise<{ ok: boolean; whatsappMode?: string; error?: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6_000);
   try {
-    const res = await fetch(`${API_URL}/health`, { signal: ctrl.signal });
+    const res = await fetch(`${base}/health`, { signal: ctrl.signal });
     const json = (await res.json()) as { ok: boolean; whatsappMode: string };
     return { ok: json.ok, whatsappMode: json.whatsappMode };
   } catch {
-    return { ok: false, error: `No answer from ${API_URL}` };
+    return { ok: false, error: `No answer from ${base}` };
   } finally {
     clearTimeout(timer);
   }
@@ -72,4 +72,4 @@ export async function checkHealth(): Promise<{ ok: boolean; whatsappMode?: strin
 
 export const newIdempotencyKey = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-export const proofUrl = (paymentId: number) => `${API_URL}/api/payments/${paymentId}/proof`;
+export const proofUrl = (paymentId: number) => `${getApiUrl()}/api/payments/${paymentId}/proof`;
