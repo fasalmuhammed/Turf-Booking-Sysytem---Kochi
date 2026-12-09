@@ -7,6 +7,7 @@ import { createOwner, ownerCount } from './services/auth.service.js';
 import { startScheduler, stopScheduler } from './services/scheduler.js';
 import { createTenant, listTenants } from './services/tenants.js';
 import { attachSockets } from './sockets/index.js';
+import { metaErrorHint } from './services/whatsapp/client.js';
 
 openDatabase(config.databasePath);
 
@@ -55,7 +56,26 @@ server.listen(config.port, '0.0.0.0', () => {
   console.log(`   WhatsApp webhook: ${config.publicBaseUrl}/webhook/whatsapp`);
   if (config.whatsapp.mode === 'simulator') console.log(`   Simulator:        ${local}/simulator/`);
   console.log('   Owner app:        set EXPO_PUBLIC_API_URL in owner-app/.env to this machine’s LAN IP, e.g. http://192.168.1.20:' + config.port);
+  if (config.whatsapp.mode === 'cloud' && !config.isTest) void checkWhatsAppToken();
 });
+
+/** Warns at startup when Meta rejects the .env access token, so replies don't fail silently later. */
+async function checkWhatsAppToken() {
+  const { token, phoneNumberId, apiVersion } = config.whatsapp;
+  if (!token || !phoneNumberId) return;
+  try {
+    const res = await fetch(`https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}?fields=id`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return console.log('   WhatsApp token:   accepted by Meta');
+    const err = ((await res.json().catch(() => ({}))) as { error?: { code?: number; message?: string } }).error;
+    console.error(`\n❌ WhatsApp: Meta rejected the access token (${err?.message ?? res.status}).`);
+    console.error(`   → ${metaErrorHint(res.status, err?.code) || 'check WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID in backend/.env'}\n`);
+  } catch (err) {
+    console.warn(`⚠️  WhatsApp: could not reach Meta to check the token (${(err as Error).message})`);
+  }
+}
 
 startScheduler();
 

@@ -40,10 +40,28 @@ WHATSAPP_PHONE_NUMBER_ID=1234567890
 WHATSAPP_BUSINESS_ACCOUNT_ID=9876543210
 WHATSAPP_VERIFY_TOKEN=pick-any-secret-string
 META_APP_SECRET=abc123…
-META_GRAPH_API_VERSION=v21.0
+META_GRAPH_API_VERSION=v25.0
 ```
 
-Restart the backend (`npm run backend`). On startup it warns if any of these are missing.
+Older `.env` files may use `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET` and `WHATSAPP_API_VERSION`; those names still work.
+
+Start the backend in cloud mode:
+
+```bash
+# default database (data/turf.sqlite): set WHATSAPP_MODE=cloud in .env, then
+npm run backend
+# a client's own database: --cloud overrides "whatsappMode" in clients/<client>.json for this run
+npm run client -- playmakers --cloud
+```
+
+On startup it warns if any of these are missing. Then check the whole chain before touching Meta's webhook settings:
+
+```bash
+npm run whatsapp:check -- playmakers          # token, phone number, subscription, routing, ngrok → backend
+npm run whatsapp:check -- playmakers --link   # also link the phone number ID to that business
+```
+
+It sends no customer messages. Fix every ❌ before going on.
 
 ## 4. Register the webhook
 
@@ -56,9 +74,11 @@ Meta dashboard → **WhatsApp → Configuration → Webhook → Edit**:
 
 Click **Verify and save**. The backend log prints `[webhook] verified by Meta`. Then, under **Webhook fields**, click **Manage** and **subscribe to `messages`**.
 
+If the callback URL already points somewhere else (for example a test site), replace it: Meta sends each app's webhooks to one URL only.
+
 ## 5. Test
 
-From the WhatsApp number you added as a test recipient, send **hi** to the test number. The backend log shows `[webhook] text from …1234 → PlayZone Turf`, and the bot replies with the welcome message and buttons.
+From the WhatsApp number you added as a test recipient, send **hi** to the test number. The backend log shows `[webhook] text from …1234 → PLAYMAKERS` (your business name), and the bot replies with the welcome message and buttons.
 
 Walk through the demo scenario:
 
@@ -92,6 +112,8 @@ Reminders are sent before the game (*Reminder timing* in settings).
 | Meta says "The callback URL or verify token couldn't be validated" | Backend not running, wrong ngrok URL, or verify token mismatch. Check `curl https://YOUR-NGROK-URL/health`. |
 | Log: `rejected request with invalid signature` | `META_APP_SECRET` is wrong. Use the app secret of the same app. |
 | Log: `no business is linked to phone_number_id` | `WHATSAPP_PHONE_NUMBER_ID` differs from the number that received the message. |
-| Bot replies fail with `WhatsApp API 401` | The temporary token expired. Generate a new one (or a permanent one). |
+| Bot replies fail with `WhatsApp API 401` | The temporary token expired. Generate a new one (or a permanent one). The backend also warns at startup when Meta rejects the token. |
+| Meta's sample message ("Send message" in API Setup) reaches a number, but the bot never replies to it | The dashboard sends with its own fresh session, so this proves nothing about *our* token. Run `npm run whatsapp:check -- <client>`; usually the `.env` token has expired. |
 | Bot replies fail with error `131030` | The customer's number is not on the test recipient list. |
-| No webhook calls at all | `messages` is not subscribed, or ngrok restarted with a new URL. |
+| No webhook calls at all | `messages` is not subscribed, or ngrok restarted with a new URL. `npm run whatsapp:check -- --subscribe` subscribes the app to the WhatsApp account if Meta lists none. |
+| Messages arrive but the bot uses the wrong business | Run `npm run whatsapp:check -- <client> --link`. |

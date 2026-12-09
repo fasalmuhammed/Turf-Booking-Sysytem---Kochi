@@ -9,6 +9,7 @@
     "demo": "npm --prefix backend run demo",
     "client:setup": "npm --prefix backend run client:setup --",
     "client": "npm --prefix backend run client --",
+    "whatsapp:check": "npm --prefix backend run whatsapp:check --",
     "app": "npm --prefix owner-app start",
     "app:env": "node scripts/app-env.mjs",
     "test": "npm --prefix backend test",

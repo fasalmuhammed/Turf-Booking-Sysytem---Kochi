@@ -94,6 +94,17 @@ export function toCloudPayload(to: string, m: OutboundMessage): Record<string, u
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Plain-language fix for the Cloud API errors we actually run into; '' for anything else. */
+export function metaErrorHint(status: number, code?: number): string {
+  if (status === 401 || code === 190)
+    return 'the WhatsApp access token is expired or invalid: paste a new one into backend/.env (WHATSAPP_TOKEN) and restart. Temporary tokens from API Setup expire within a day; use a System User token for a permanent one. Check with: npm run whatsapp:check -- <client>';
+  if (code === 131030)
+    return 'this number is not on the test number’s recipient list: add it in Meta → WhatsApp → API Setup → "To" (test numbers can only message listed recipients)';
+  if (code === 131047)
+    return 'more than 24 hours since the customer last wrote: only an approved template can be sent now';
+  return '';
+}
+
 /** Official Meta WhatsApp Cloud API. Credentials are per tenant (falling back to .env). */
 export class CloudApiTransport implements WhatsAppTransport {
   private async call(path: string, init: RequestInit, attempt = 1): Promise<Response> {
@@ -122,8 +133,11 @@ export class CloudApiTransport implements WhatsAppTransport {
   async send(to: string, msg: OutboundMessage): Promise<string | null> {
     const { phoneNumberId } = waCredentials();
     const res = await this.call(`${phoneNumberId}/messages`, { method: 'POST', body: JSON.stringify(toCloudPayload(to, msg)) });
-    const json = (await res.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: unknown };
-    if (!res.ok) throw new Error(`WhatsApp API ${res.status}: ${JSON.stringify(json.error ?? json)}`);
+    const json = (await res.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { code?: number } };
+    if (!res.ok) {
+      const hint = metaErrorHint(res.status, json.error?.code);
+      throw new Error(`WhatsApp API ${res.status}: ${JSON.stringify(json.error ?? json)}${hint ? `\n   → ${hint}` : ''}`);
+    }
     return json.messages?.[0]?.id ?? null;
   }
 

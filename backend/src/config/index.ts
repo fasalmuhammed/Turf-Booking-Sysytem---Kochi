@@ -54,7 +54,7 @@ export const config = {
     token: env(['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_TOKEN']),
     phoneNumberId: env('WHATSAPP_PHONE_NUMBER_ID'),
     businessAccountId: env('WHATSAPP_BUSINESS_ACCOUNT_ID'),
-    apiVersion: env(['META_GRAPH_API_VERSION', 'WHATSAPP_API_VERSION'], 'v21.0'),
+    apiVersion: env(['META_GRAPH_API_VERSION', 'WHATSAPP_API_VERSION'], 'v25.0'),
     verifyToken: env('WHATSAPP_VERIFY_TOKEN', 'choose-a-verify-token'),
     appSecret: env(['META_APP_SECRET', 'WHATSAPP_APP_SECRET']),
     // Approved templates for messages sent outside the 24-hour service window.

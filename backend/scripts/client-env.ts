@@ -33,6 +33,8 @@ export const clientName = name;
 export const databasePath = `./data/${profile.business.slug || name}.sqlite`;
 
 process.env.DATABASE_PATH = databasePath;
-process.env.WHATSAPP_MODE = profile.whatsappMode ?? 'simulator';
+// --cloud / --simulator on the command line override the profile for this run.
+const argv = process.argv.slice(2);
+process.env.WHATSAPP_MODE = argv.includes('--cloud') ? 'cloud' : argv.includes('--simulator') ? 'simulator' : (profile.whatsappMode ?? 'simulator');
 process.env.SEED_DEMO_DATA = 'false';
 process.env.TURF_NAME = profile.business.name;
