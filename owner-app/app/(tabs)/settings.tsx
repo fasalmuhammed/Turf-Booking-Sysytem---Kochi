@@ -59,7 +59,34 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Settings" subtitle={profile?.tenant.name} refreshing={refreshing} onRefresh={refresh}>
-      {error && !data ? <ErrorState error={error} onRetry={refresh} /> : null}
+      {error && !data ? (
+        <>
+          <ErrorState error={error} onRetry={refresh} />
+          {/* Sign out must stay reachable offline: it is the way back to the sign-in screen, where the server address is changed. */}
+          <Section title="Account">
+            <Card>
+              <View className="border-b border-line px-4 py-3.5">
+                <Text className="text-xs text-ink-3">Server address</Text>
+                <Text selectable className="mt-0.5 text-[15px] text-ink">
+                  {getApiUrl()}
+                </Text>
+                <Text className="mt-1 text-xs text-ink-3">If this address is wrong, sign out and tap Change on the sign-in screen.</Text>
+              </View>
+              <Pressable
+                onPress={async () => {
+                  await unregisterPush();
+                  await signOut();
+                }}
+                accessibilityRole="button"
+                className="min-h-[52px] flex-row items-center gap-2 px-4 active:bg-grey-soft"
+              >
+                <Feather name="log-out" size={18} color={colors.redInk} />
+                <Text className="text-[15px] font-semibold text-red-ink">Sign out</Text>
+              </Pressable>
+            </Card>
+          </Section>
+        </>
+      ) : null}
       {!data && !error ? <Skeleton rows={5} height={88} /> : null}
       {s && data ? (
         <>

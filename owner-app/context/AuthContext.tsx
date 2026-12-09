@@ -28,7 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async (opts: { expired?: boolean } = {}) => {
     const had = Boolean(token);
-    if (!opts.expired && had) await api('POST', '/auth/logout').catch(() => undefined);
+    // Short timeout: signing out must still work quickly when the server is unreachable.
+    if (!opts.expired && had) await api('POST', '/auth/logout', undefined, { timeoutMs: 3000 }).catch(() => undefined);
     setApiToken(null);
     setToken(null);
     setProfile(null);

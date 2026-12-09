@@ -583,7 +583,14 @@ const CANCELLABLE: BookingStatus[] = ['held', 'pending_payment', 'pending_verifi
 export function cancellationCheck(b: Booking, by: 'customer' | 'owner', nowMs = Date.now()): PolicyCheck {
   if (!CANCELLABLE.includes(b.status)) return { allowed: false, reason: `This booking is already ${b.status.replace('_', ' ')}.` };
   if (by === 'owner') return { allowed: true, refund: b.amount_paid };
-  if (!getBool('allow_customer_cancel')) return { allowed: false, reason: 'Please contact the turf to cancel this booking.' };
+  if (!getBool('allow_customer_cancel')) {
+    return {
+      allowed: false,
+      reason: getBool('refund_on_cancel')
+        ? 'Please contact the turf to cancel this booking.'
+        : "Bookings can't be cancelled, and the advance is not refundable. For anything else, please contact the turf.",
+    };
+  }
   const cutoff = getNumber('cancel_cutoff_hours');
   if ((bookingStartMs(b) - nowMs) / 3_600_000 < cutoff) {
     return { allowed: false, reason: `Bookings can't be cancelled within ${cutoff} hour${cutoff === 1 ? '' : 's'} of the start time. Please contact the turf.` };

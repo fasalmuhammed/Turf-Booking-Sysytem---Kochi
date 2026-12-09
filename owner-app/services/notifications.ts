@@ -2,7 +2,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { del, post } from './api';
+import { api, post } from './api';
 
 /**
  * Push notifications.
@@ -56,6 +56,6 @@ export async function registerForPush(): Promise<PushStatus> {
 
 /** Called on sign-out so a shared phone stops receiving this business's alerts. */
 export async function unregisterPush() {
-  if (registeredToken) await del('/push-tokens', { token: registeredToken }).catch(() => undefined);
+  if (registeredToken) await api('DELETE', '/push-tokens', { token: registeredToken }, { timeoutMs: 3000 }).catch(() => undefined);
   registeredToken = null;
 }

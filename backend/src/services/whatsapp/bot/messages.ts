@@ -2,7 +2,7 @@ import { config, razorpayEnabled } from '../../../config/index.js';
 import { amountDue, balanceDue, type BookingView } from '../../booking/bookings.js';
 import { createRazorpayLink, paymentPageUrl, upiLink } from '../../payment/payments.js';
 import { hasSeveralGrounds } from '../../grounds.js';
-import { getSetting, turfName } from '../../settings.js';
+import { getBool, getSetting, turfName } from '../../settings.js';
 import { getTenant } from '../../tenants.js';
 import { displayPhone, rupees } from '../../../utils/misc.js';
 import { calendarDay, dayLabel, formatMinute, formatRange, nowLocal } from '../../../utils/time.js';
@@ -54,8 +54,19 @@ export function summaryText(b: BookingView, nowMs = Date.now()): string {
   } else {
     lines.push('Pay at the venue — no advance needed.');
   }
+  const policy = policyNote();
+  if (policy && b.advance_amount > 0) lines.push('', `ℹ️ ${policy}`);
   if (b.hold_expires_at) lines.push('', `⏳ Slot held for you until ${formatMinute(nowLocal(b.hold_expires_at).minute)}.`);
   return lines.join('\n');
+}
+
+/** What the customer agrees to before paying: shown only when cancelling or refunds are restricted. */
+export function policyNote(): string {
+  const cancel = getBool('allow_customer_cancel');
+  const refund = getBool('refund_on_cancel');
+  if (!cancel && !refund) return "Bookings can't be cancelled, and the advance is not refundable.";
+  if (cancel && !refund) return 'The advance is not refundable if you cancel.';
+  return '';
 }
 
 export function detailsText(b: BookingView, nowMs = Date.now()): string {

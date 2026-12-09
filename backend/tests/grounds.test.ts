@@ -104,3 +104,22 @@ describe('Several grounds', () => {
     });
   });
 });
+
+describe('No cancellation, no refund', () => {
+  beforeEach(resetDb);
+
+  it('tells the customer before paying, and refuses a customer cancellation', async () => {
+    const t = makeTenant('PLAYMAKERS', { allow_customer_cancel: false, refund_on_cancel: false });
+    await T(t, async () => {
+      await tap(PHONE, 'book');
+      await tap(PHONE, 'd:tomorrow');
+      const summary = await tap(PHONE, `s:${tomorrow()}:1140`);
+      assert.match(bodyText(summary), /Bookings can't be cancelled, and the advance is not refundable/);
+      const id = Number(optionIds(summary).find((i) => i.startsWith('pay:'))!.split(':')[1]);
+      await tap(PHONE, `pay:${id}`);
+      const reply = await tap(PHONE, `cb:${id}`);
+      assert.match(bodyText(reply), /can't be cancelled, and the advance is not refundable/);
+      assert.equal(getBooking(id)!.status, 'pending_payment');
+    });
+  });
+});
